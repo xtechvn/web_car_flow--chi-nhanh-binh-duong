@@ -4,6 +4,17 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Chatbot OBD net weight fix + GET weights + open driver phone
+
+**Mục đích:** Sửa logic khối lượng OBD (không cộng dòng ObdId liên kết đơn lẻ). Với mỗi Delivery gắn trip: lấy `LoadingDate` của Delivery đó, `MAX(Version)` trong ngày, `SUM` **tất cả** dòng ObdConfig. Bổ sung `GET /vehicles/{id}/weights`; `netWeightKg` trên list/by-plate (batch); bump cache `KeyPrefix` → `chatbot:binh_duong:v2`. Driver demo Admin: trả `phoneNumber` đầy đủ.
+
+**SQL (chatbot only):** `12_sp_chatbot_vehicle_weights.sql` (`SP_Chatbot_VehicleWeights`, `SP_Chatbot_VehicleObdNetBatch`, ALTER weighing-exceptions), `13_alter_driver_open_phone.sql`. **Không** đụng `SP_GetVehicleInspectionObdByVehicleIds`.  
+**Golden:** 8681→5375, 8570→20875, 8690→57702 — `Database/Chatbot/tests/12_vehicle_weights_golden.sql`.  
+**API/DTO:** `netWeightKg`, `ChatbotVehicleWeightsDto`; by-plate trả detail.  
+**Config:** `ChatbotApi:Cache:KeyPrefix=chatbot:binh_duong:v2`.
+
+---
+
 ## 2026-12-13 – Driver lookup: plate **or** phoneLast4 (+ AMBIGUOUS)
 
 **Mục đích:** 4 endpoint tài xế nhận `plate` và/hoặc `phoneLast4` (không bắt buộc cả hai). Phone-only trùng nhiều biển → HTTP 409 `AMBIGUOUS` + `maskedPlates`.

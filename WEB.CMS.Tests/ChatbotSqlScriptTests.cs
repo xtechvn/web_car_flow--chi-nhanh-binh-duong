@@ -58,12 +58,10 @@ public class ChatbotSqlScriptTests
                 continue;
             }
 
-            // 11 re-applies helpers + driver SPs (has NOLOCK in SP bodies)
-            if (name.StartsWith("11_"))
+            // 11–13 re-apply chatbot objects (helpers / driver / weights)
+            if (name.StartsWith("11_") || name.StartsWith("12_") || name.StartsWith("13_"))
             {
                 Assert.Contains("CREATE OR ALTER", text, StringComparison.OrdinalIgnoreCase);
-                Assert.Contains("SP_Chatbot_DriverMyVehicle", text, StringComparison.OrdinalIgnoreCase);
-                Assert.Contains("fn_Chatbot_DriverResolveIdentity", text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("sp_executesql", text, StringComparison.OrdinalIgnoreCase);
                 continue;
             }
@@ -93,7 +91,10 @@ public class ChatbotSqlScriptTests
     public void Procedure_names_match_constants()
     {
         var root = ScriptsRoot();
-        var text = string.Join("\n", Directory.GetFiles(root, "0*.sql").Select(File.ReadAllText));
+        var text = string.Join("\n",
+            Directory.GetFiles(root, "*.sql")
+                .Where(f => Regex.IsMatch(Path.GetFileName(f), @"^\d{2}_"))
+                .Select(File.ReadAllText));
         Assert.Contains("SP_Chatbot_DriverMyVehicle", text);
         Assert.Contains("SP_Chatbot_DriverQueuePosition", text);
         Assert.Contains("SP_Chatbot_DriverCallStatus", text);
@@ -103,6 +104,8 @@ public class ChatbotSqlScriptTests
         Assert.Contains("SP_Chatbot_WeighingExceptions", text);
         Assert.Contains("SP_Chatbot_InspectionsExpiring", text);
         Assert.Contains("SP_Chatbot_ObdDaily", text);
+        Assert.Contains("SP_Chatbot_VehicleWeights", text);
+        Assert.Contains("SP_Chatbot_VehicleObdNetBatch", text);
     }
 
     [Fact]
@@ -147,9 +150,10 @@ public class ChatbotSqlScriptTests
                     $"{name}: unknown ObdConfig column '{col}'. Known: {string.Join(", ", ObdConfigColumns.OrderBy(x => x))}");
             }
 
-            // Join path used in weighing exceptions
-            if (text.Contains("INNER JOIN dbo.ObdConfig", StringComparison.OrdinalIgnoreCase)
-                || text.Contains("JOIN dbo.ObdConfig", StringComparison.OrdinalIgnoreCase))
+            // Legacy weighing-exceptions join path (07) — link.ObdId = o.ObdId
+            if (name.StartsWith("07_")
+                && (text.Contains("INNER JOIN dbo.ObdConfig", StringComparison.OrdinalIgnoreCase)
+                    || text.Contains("JOIN dbo.ObdConfig", StringComparison.OrdinalIgnoreCase)))
             {
                 Assert.Matches(@"(?i)o\.ObdId\s*=\s*link\.ObdId|link\.ObdId\s*=\s*o\.ObdId", text);
             }

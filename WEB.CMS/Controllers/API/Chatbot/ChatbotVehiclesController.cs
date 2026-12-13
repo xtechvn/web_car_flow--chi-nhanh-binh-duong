@@ -76,10 +76,10 @@ namespace WEB.CMS.Controllers.API.Chatbot
             }
         }
 
-        /// <summary>Tra cứu theo biển số (hôm nay, fallback 7 ngày).</summary>
+        /// <summary>Tra cứu theo biển số (hôm nay, fallback 7 ngày) — detail + weight fields per trip.</summary>
         [HttpGet("by-plate/{plate}")]
         [ChatbotApiKey(ChatbotPermission.Read)]
-        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotPagedResult<ChatbotVehicleSummaryDto>>>> GetByPlate(
+        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotPagedResult<ChatbotVehicleDetailDto>>>> GetByPlate(
             string plate,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 20)
@@ -90,11 +90,33 @@ namespace WEB.CMS.Controllers.API.Chatbot
             try
             {
                 var data = await _query.GetByPlateAsync(plate, page, pageSize);
-                return Ok(ChatbotApiEnvelope<ChatbotPagedResult<ChatbotVehicleSummaryDto>>.Ok(data));
+                return Ok(ChatbotApiEnvelope<ChatbotPagedResult<ChatbotVehicleDetailDto>>.Ok(data));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Chatbot GetByPlate failed");
+                return StatusCode(500, ChatbotApiEnvelope<object>.Fail("Lỗi hệ thống", "SERVER_ERROR"));
+            }
+        }
+
+        /// <summary>Full weigh / OBD / trough / multi-weight snapshot (correct OBD net by Delivery+date+version).</summary>
+        [HttpGet("{id:int}/weights")]
+        [ChatbotApiKey(ChatbotPermission.Read)]
+        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotVehicleWeightsDto>>> GetWeights(int id)
+        {
+            if (id <= 0)
+                return BadRequest(ChatbotApiEnvelope<object>.Fail("Id phải > 0", "VALIDATION_ERROR"));
+
+            try
+            {
+                var data = await _query.GetWeightsAsync(id);
+                if (data == null)
+                    return NotFound(ChatbotApiEnvelope<object>.Fail($"Không tìm thấy xe Id={id}", "NOT_FOUND"));
+                return Ok(ChatbotApiEnvelope<ChatbotVehicleWeightsDto>.Ok(data));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Chatbot GetWeights {Id} failed", id);
                 return StatusCode(500, ChatbotApiEnvelope<object>.Fail("Lỗi hệ thống", "SERVER_ERROR"));
             }
         }

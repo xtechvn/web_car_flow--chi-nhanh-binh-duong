@@ -23,12 +23,14 @@ Trade-off: dirty reads possible under concurrent writes — acceptable for Q&A l
 | 09 | `09_sp_chatbot_obd_daily.sql` | `SP_Chatbot_ObdDaily` |
 | 10 | `10_role_chatbot_reader.sql` | Read-only DB role + `EXECUTE` grants (placeholder login) |
 | 11 | `11_alter_driver_lookup_plate_or_phone.sql` | ALTER helpers + driver SPs: plate **or** phoneLast4 (+ ambiguous) |
+| 12 | `12_sp_chatbot_vehicle_weights.sql` | `SP_Chatbot_VehicleWeights` + `ObdNetBatch` (correct OBD net); fix weighing-exceptions OBD sum |
+| 13 | `13_alter_driver_open_phone.sql` | Driver my-vehicle returns full `PhoneNumber` (demo Admin) |
 
 **Not in run order:** `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` — optional covering indexes on **existing** tables. **Do not run without owner approval.**
 
-**Already deployed 00–10?** Run **`11` only** (idempotent). Greenfield: `00`–`04` already include the same logic; still safe to run `11`.
+**Already deployed earlier chatbot scripts?** Run **`11` → `12` → `13`** as needed (idempotent).
 
-Manual SQL cases: `tests/11_driver_lookup_plate_or_phone_cases.sql`.
+Manual SQL cases: `tests/11_driver_lookup_plate_or_phone_cases.sql`, `tests/12_vehicle_weights_golden.sql`.
 
 Example (sqlcmd against a **copy** DB):
 

@@ -108,6 +108,7 @@ public class ChatbotDriverQueryServiceTests
                 RecordNumber = 15,
                 LoadingOrder = 3,
                 VehicleNumber = "61C12345",
+                PhoneNumber = "0901234567",
                 RegisterDateOnline = new DateTime(2026, 12, 13, 8, 30, 0),
                 BusinessDate = new DateTime(2026, 12, 13),
                 ListKind = "at_factory",
@@ -119,7 +120,7 @@ public class ChatbotDriverQueryServiceTests
         var result = await svc.GetMyVehicleAsync("61C-12345", "4567");
         Assert.NotNull(result.Data);
         Assert.Equal("B1", result.Data!.CurrentStage);
-        Assert.DoesNotContain("Phone", JsonSerializer.Serialize(result.Data, JsonOpts), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("0901234567", result.Data.PhoneNumber);
 
         var golden = await File.ReadAllTextAsync(GoldenPath("driver_my_vehicle.json"));
         AssertJsonEqual(golden, result.Data);
