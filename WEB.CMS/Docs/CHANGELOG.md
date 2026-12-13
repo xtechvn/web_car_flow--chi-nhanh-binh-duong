@@ -4,6 +4,12 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Fix reserved alias `AS LineNo` in chatbot weights SP
+
+**Mục đích:** `AS LineNo` (LINENO reserved) làm SQL Server lỗi; đổi thành `AS [LineNo]`; `AS Count` → `AS [Count]`. Thêm unit test ScriptDom quét `Database/Chatbot/*.sql` bắt alias reserved chưa bracket.
+
+---
+
 ## 2026-12-13 – Chatbot OBD net weight fix + GET weights + open driver phone
 
 **Mục đích:** Sửa logic khối lượng OBD (không cộng dòng ObdId liên kết đơn lẻ). Với mỗi Delivery gắn trip: lấy `LoadingDate` của Delivery đó, `MAX(Version)` trong ngày, `SUM` **tất cả** dòng ObdConfig. Bổ sung `GET /vehicles/{id}/weights`; `netWeightKg` trên list/by-plate (batch); bump cache `KeyPrefix` → `chatbot:binh_duong:v2`. Driver demo Admin: trả `phoneNumber` đầy đủ.
