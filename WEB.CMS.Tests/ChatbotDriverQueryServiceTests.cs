@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using WEB.CMS.Chatbot.Cache;
 using WEB.CMS.Chatbot.Data;
 using WEB.CMS.Chatbot.Models;
 using WEB.CMS.Chatbot.Services;
@@ -17,12 +19,19 @@ public class ChatbotDriverQueryServiceTests
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    private static ChatbotDriverQueryService Create(FakeChatbotReadRepository fake) =>
-        new(fake, Options.Create(new ChatbotApiOptions
+    private static ChatbotDriverQueryService Create(FakeChatbotReadRepository fake, IChatbotCache? cache = null)
+    {
+        var opts = Options.Create(new ChatbotApiOptions
         {
             CounterResetOffsetMinutes = 5,
             SamePlateLockMinutes = 15
-        }));
+        });
+        var helper = new ChatbotCacheHelper(
+            cache ?? new MemoryChatbotCache(),
+            opts,
+            new HttpContextAccessor());
+        return new ChatbotDriverQueryService(fake, opts, helper);
+    }
 
     [Fact]
     public async Task MyVehicle_mismatch_returns_null_same_as_not_found()

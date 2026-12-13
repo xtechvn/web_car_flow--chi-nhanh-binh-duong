@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi.Models;
 using Repositories.IRepositories;
 using Repositories.Repositories;
+using WEB.CMS.Chatbot.Cache;
 using WEB.CMS.Chatbot.Data;
+using WEB.CMS.Chatbot.Middleware;
 using WEB.CMS.Chatbot.Models;
 using WEB.CMS.Chatbot.Services;
 using WEB.CMS.Chatbot.Swagger;
@@ -66,6 +68,8 @@ builder.Services.AddHostedService<RedisSubscriberService>();
 builder.Services.AddSingleton<ManagementUser>();
 
 // Chatbot API (LangGraph / MCP) — read-only Q&A by default (WritesEnabled=false)
+builder.Services.AddSingleton<IChatbotCache, ChatbotRedisCache>();
+builder.Services.AddSingleton<ChatbotCacheHelper>();
 builder.Services.AddSingleton<IChatbotReadRepository, ChatbotReadRepository>();
 builder.Services.AddSingleton<ChatbotVehicleQueryService>();
 builder.Services.AddSingleton<ChatbotVehicleWriteService>();
@@ -131,6 +135,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 // app.UseAntiXssMiddleware();
 app.UseRouting();
+app.UseMiddleware<ChatbotLatencyMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 

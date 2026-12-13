@@ -1,7 +1,8 @@
 -- SP_Chatbot_ObdDaily
 -- OBD summary for a calendar/business date (count, total net, per ship-to).
 -- Result set 1: summary; result set 2: by ShipToParty.
--- Note: ObdConfig.LoadingDate uses calendar day (existing SP_GetObdBusinessDate), not TIME_RESET.
+-- Note: ObdConfig PK is ObdId (not Id). LoadingDate uses calendar day
+-- (existing SP_GetObdBusinessDate), not TIME_RESET.
 -- Isolation: NOLOCK (see README).
 
 SET NOCOUNT ON;
@@ -19,7 +20,7 @@ BEGIN
 
     ;WITH DayRows AS (
         SELECT
-            O.Id,
+            O.ObdId,
             O.NetWeight,
             O.ShipToParty,
             O.ShipToPartyName

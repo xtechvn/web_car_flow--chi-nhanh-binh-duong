@@ -4,6 +4,26 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Chatbot read latency: Redis cache-aside + p95 ≤ 300 ms
+
+**Mục đích:** Mọi GET `/api/chatbot` target p95 ≤ 300 ms server-side; cache-aside Redis (reuse `RedisConn` / appsettings hiện có); fail-open; TTL-only (không hook CMS write paths).
+
+**Mới:** `WEB.CMS/Chatbot/Cache/*`, `Middleware/ChatbotLatencyMiddleware`, `Scripts/chatbot_latency_benchmark.ps1`, tests cache hit/miss/fail-open.  
+**Config:** `ChatbotApi:Cache` (TTL per endpoint, RedisTimeoutMs=50, LatencyBudgetMs=300).  
+**SQL:** chỉ SP mới / timeout trên chatbot repo; `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` — **không** chạy trong 00–10.  
+**Docs:** `docs/chatbot-api.md` mục 10 (budget / TTL / staleness).  
+**Không đổi:** `CarController`, `RegistrationImportService`, SP/table CMS hiện có.
+
+---
+
+## 2026-12-13 – Fix `SP_Chatbot_ObdDaily`: ObdConfig PK is `ObdId`
+
+**Mục đích:** Script `09_sp_chatbot_obd_daily.sql` dùng `O.Id` → lỗi Msg 207 trên DB thật (cột là `ObdId`).  
+**Sửa:** CTE dùng `O.ObdId`; thêm unit test chặn tham chiếu cột ObdConfig không có trong schema/entity.  
+**10_role** không đổi. Deploy lại chỉ cần chạy `09` (và test) trên DB đã chạy 00–08.
+
+---
+
 ## 2026-12-13 – Chatbot read-only Q&A (scopes + driver/ops endpoints)
 
 **Mục đích:** Chatbot chỉ Q&A đọc. Write tắt mặc định; thêm scope `driver`/`read`/`write`; endpoint tài xế + board nội bộ; SP trong `Database/Chatbot/`.

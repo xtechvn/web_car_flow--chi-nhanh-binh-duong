@@ -23,6 +23,8 @@ Trade-off: dirty reads possible under concurrent writes — acceptable for Q&A l
 | 09 | `09_sp_chatbot_obd_daily.sql` | `SP_Chatbot_ObdDaily` |
 | 10 | `10_role_chatbot_reader.sql` | Read-only DB role + `EXECUTE` grants (placeholder login) |
 
+**Not in run order:** `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` — optional covering indexes on **existing** tables. **Do not run without owner approval.**
+
 Example (sqlcmd against a **copy** DB):
 
 ```bash
