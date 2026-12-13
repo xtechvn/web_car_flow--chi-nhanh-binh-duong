@@ -307,6 +307,7 @@ namespace WEB.CMS.Chatbot.Services
                 MatchStatus = "ambiguous",
                 MatchCount = matchCount > 0 ? matchCount : plates.Count,
                 MaskedPlates = plates,
+                Plates = plates,
                 MessageVi = AmbiguousMessageVi
             };
         }

@@ -4,6 +4,12 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Chatbot Admin demo: full phones + full plates (unmask)
+
+**Mục đích:** Owner “mở hết”. List/by-plate/detail overlay SĐT đầy đủ từ `SP_Chatbot_VehiclePhonesBatch`. Driver 409 AMBIGUOUS trả `plates[]` và `maskedPlates[]` cùng biển đầy đủ. Cache `KeyPrefix` → `chatbot:binh_duong:v3`. SQL `14_alter_chatbot_open_unmask.sql` (chỉ object chatbot).
+
+---
+
 ## 2026-12-13 – Fix reserved alias `AS LineNo` in chatbot weights SP
 
 **Mục đích:** `AS LineNo` (LINENO reserved) làm SQL Server lỗi; đổi thành `AS [LineNo]`; `AS Count` → `AS [Count]`. Thêm unit test ScriptDom quét `Database/Chatbot/*.sql` bắt alias reserved chưa bracket.

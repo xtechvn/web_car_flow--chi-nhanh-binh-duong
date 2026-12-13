@@ -144,6 +144,12 @@ namespace WEB.CMS.Chatbot.Data
         public decimal? ObdTotalKg { get; set; }
     }
 
+    public sealed class ChatbotVehiclePhoneRow
+    {
+        public int VehicleInspectionId { get; set; }
+        public string? PhoneNumber { get; set; }
+    }
+
     public sealed class ChatbotVehicleWeightHeaderRow
     {
         public int VehicleInspectionId { get; set; }

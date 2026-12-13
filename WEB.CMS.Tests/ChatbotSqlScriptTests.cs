@@ -59,7 +59,7 @@ public class ChatbotSqlScriptTests
             }
 
             // 11–13 re-apply chatbot objects (helpers / driver / weights)
-            if (name.StartsWith("11_") || name.StartsWith("12_") || name.StartsWith("13_"))
+            if (name.StartsWith("11_") || name.StartsWith("12_") || name.StartsWith("13_") || name.StartsWith("14_"))
             {
                 Assert.Contains("CREATE OR ALTER", text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("sp_executesql", text, StringComparison.OrdinalIgnoreCase);
@@ -106,6 +106,20 @@ public class ChatbotSqlScriptTests
         Assert.Contains("SP_Chatbot_ObdDaily", text);
         Assert.Contains("SP_Chatbot_VehicleWeights", text);
         Assert.Contains("SP_Chatbot_VehicleObdNetBatch", text);
+        Assert.Contains("SP_Chatbot_VehiclePhonesBatch", text);
+    }
+
+    [Fact]
+    public void Script_14_unmasks_ambiguous_plates_and_adds_phone_batch()
+    {
+        var root = ScriptsRoot();
+        var text14 = File.ReadAllText(Path.Combine(root, "14_alter_chatbot_open_unmask.sql"));
+        Assert.Contains("SP_Chatbot_VehiclePhonesBatch", text14);
+        Assert.Contains("fn_Chatbot_DriverResolveIdentity", text14);
+        Assert.DoesNotContain("fn_Chatbot_MaskPlate(NormPlate)", text14);
+
+        var identity = File.ReadAllText(Path.Combine(root, "00_helpers_normalize.sql"));
+        Assert.DoesNotContain("fn_Chatbot_MaskPlate(NormPlate)", identity);
     }
 
     [Fact]

@@ -119,7 +119,7 @@ public class ChatbotVehicleWeightsTests
         Assert.Equal(5375m, header!.NetWeightKg);
         Assert.Equal(83748949, deliveries.Single().Delivery);
 
-        Assert.Equal("chatbot:binh_duong:v2", new ChatbotCacheOptions().KeyPrefix);
+        Assert.Equal("chatbot:binh_duong:v3", new ChatbotCacheOptions().KeyPrefix);
     }
 
     private static string FindChatbotSqlRoot()

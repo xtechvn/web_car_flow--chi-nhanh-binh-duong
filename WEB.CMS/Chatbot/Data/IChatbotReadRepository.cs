@@ -69,6 +69,10 @@ namespace WEB.CMS.Chatbot.Data
             IReadOnlyList<int> vehicleInspectionIds,
             CancellationToken ct = default);
 
+        Task<IReadOnlyList<ChatbotVehiclePhoneRow>> GetVehiclePhonesBatchAsync(
+            IReadOnlyList<int> vehicleInspectionIds,
+            CancellationToken ct = default);
+
         Task<(
             ChatbotVehicleWeightHeaderRow? Header,
             IReadOnlyList<ChatbotObdDeliveryWeightRow> Deliveries,

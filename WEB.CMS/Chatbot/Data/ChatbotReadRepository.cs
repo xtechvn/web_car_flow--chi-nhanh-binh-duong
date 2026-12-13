@@ -162,6 +162,23 @@ namespace WEB.CMS.Chatbot.Data
                         new[] { new SqlParameter("@Ids", ids) }));
             }, ct);
 
+        public Task<IReadOnlyList<ChatbotVehiclePhoneRow>> GetVehiclePhonesBatchAsync(
+            IReadOnlyList<int> vehicleInspectionIds,
+            CancellationToken ct = default) =>
+            Task.Run(() =>
+            {
+                if (vehicleInspectionIds == null || vehicleInspectionIds.Count == 0)
+                    return (IReadOnlyList<ChatbotVehiclePhoneRow>)Array.Empty<ChatbotVehiclePhoneRow>();
+
+                var ids = string.Join(",", vehicleInspectionIds.Where(id => id > 0).Distinct());
+                if (string.IsNullOrEmpty(ids))
+                    return (IReadOnlyList<ChatbotVehiclePhoneRow>)Array.Empty<ChatbotVehiclePhoneRow>();
+
+                return ToList<ChatbotVehiclePhoneRow>(
+                    ExecuteTable(ChatbotProcedureNames.VehiclePhonesBatch,
+                        new[] { new SqlParameter("@Ids", ids) }));
+            }, ct);
+
         public Task<(
             ChatbotVehicleWeightHeaderRow? Header,
             IReadOnlyList<ChatbotObdDeliveryWeightRow> Deliveries,
