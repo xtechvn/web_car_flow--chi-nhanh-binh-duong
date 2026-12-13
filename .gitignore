@@ -7,16 +7,24 @@
 *.userosscache
 *.sln.docstates
 
+**/bin/
+**/obj/
 DAL/bin/
 DAL/obj/
 Entities/bin/
 Entities/obj/
 Repositories/bin/
 Repositories/obj/
+Repositories.Tests/bin/
+Repositories.Tests/obj/
 Utilities/bin/
 Utilities/obj/
 Web.CMS/bin/
 Web.CMS/obj/
+WEB.CMS/bin/
+WEB.CMS/obj/
+WEB.CMS.Tests/bin/
+WEB.CMS.Tests/obj/
 Web.Cargill.Api/bin/
 Web.Cargill.Api/obj/
 .vs

@@ -351,3 +351,9 @@ Node Code parse `content` thành object rồi node HTTP gửi `JSON.stringify($j
   Muốn chắc chắn tuyệt đối cần thêm unique index SQL (ví dụ `(RecordNumber, ngày RegisterDateOnline)`).
 - Trường hợp hiếm: SQL ghi xong nhưng lưu Id vào Redis lỗi → sau 2 phút gửi lại có thể bị trùng.
 - `appsettings.json` chứa API key, không commit lên kho công khai. Đổi key thì cập nhật cả n8n.
+
+## 9. Chatbot / MCP API
+
+API riêng cho chatbot LangGraph: `/api/chatbot/*` (Swagger `/swagger/chatbot`).  
+Hợp đồng đầy đủ: [`docs/chatbot-api.md`](../../docs/chatbot-api.md).  
+Config mẫu: [`appsettings.Chatbot.example.json`](../appsettings.Chatbot.example.json) — merge section `ChatbotApi` vào `appsettings.json` (không commit secret).

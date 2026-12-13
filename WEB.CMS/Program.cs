@@ -1,8 +1,11 @@
 ﻿using Entities.ConfigModels;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.OpenApi.Models;
 using Repositories.IRepositories;
 using Repositories.Repositories;
+using WEB.CMS.Chatbot.Models;
+using WEB.CMS.Chatbot.Services;
 using WEB.CMS.Customize;
 using WEB.CMS.Services;
 
@@ -41,6 +44,8 @@ ConfigurationManager configuration = builder.Configuration; // allows both to ac
 
 builder.Services.Configure<DataBaseConfig>(configuration.GetSection("DataBaseConfig"));
 builder.Services.Configure<DomainConfig>(configuration.GetSection("DomainConfig"));
+builder.Services.Configure<ChatbotApiOptions>(configuration.GetSection(ChatbotApiOptions.SectionName));
+
 // Register services
 builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
 builder.Services.AddSingleton<IUserRepository, UserRepository>();
@@ -57,6 +62,45 @@ builder.Services.AddSingleton<RegistrationRecoveryService>();
 builder.Services.AddSingleton<PlateAudioGuardService>();
 builder.Services.AddHostedService<RedisSubscriberService>();
 builder.Services.AddSingleton<ManagementUser>();
+
+// Chatbot API (LangGraph / MCP)
+builder.Services.AddSingleton<ChatbotVehicleQueryService>();
+builder.Services.AddSingleton<ChatbotVehicleWriteService>();
+builder.Services.AddSingleton<ChatbotAuditLogger>();
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("chatbot", new OpenApiInfo
+    {
+        Title = "Cargill CMS Chatbot API",
+        Version = "v1",
+        Description = "HTTP API for LangGraph chatbot / MCP tools — vehicle flow (Bình Dương)."
+    });
+    c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
+    {
+        Description = "API key trong header (mặc định X-Api-Key). Key read-only không gọi được endpoint write.",
+        Name = "X-Api-Key",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.ApiKey,
+        Scheme = "ApiKeyScheme"
+    });
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "ApiKey" }
+            },
+            Array.Empty<string>()
+        }
+    });
+    // Chỉ document controller chatbot — tránh nhiễu MVC views
+    c.DocInclusionPredicate((_, api) =>
+        api.RelativePath != null &&
+        api.RelativePath.StartsWith("api/chatbot", StringComparison.OrdinalIgnoreCase));
+});
+
 // Add SignalR với cấu hình KeepAlive
 builder.Services.AddSignalR(options =>
 {
@@ -83,6 +127,18 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+
+var enableSwagger = configuration.GetValue("ChatbotApi:EnableSwagger", true);
+if (enableSwagger)
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/chatbot/swagger.json", "Chatbot API v1");
+        c.RoutePrefix = "swagger/chatbot";
+    });
+}
+
 app.MapControllers();
 app.MapControllerRoute(
     name: "default",
