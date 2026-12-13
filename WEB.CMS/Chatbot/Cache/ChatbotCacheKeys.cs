@@ -7,9 +7,10 @@ namespace WEB.CMS.Chatbot.Cache
     {
         public const string GenerationSuffix = "gen";
 
-        public static string HashIdentity(string normalizedPlate, string phoneLast4)
+        /// <summary>Hash plate and/or phoneLast4. Empty side allowed (plate-only or phone-only).</summary>
+        public static string HashIdentity(string? normalizedPlate, string? phoneLast4)
         {
-            var raw = $"{normalizedPlate}|{phoneLast4}";
+            var raw = $"p:{normalizedPlate ?? string.Empty}|h:{phoneLast4 ?? string.Empty}";
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
             return Convert.ToHexString(hash).ToLowerInvariant()[..16];
         }

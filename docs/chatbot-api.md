@@ -67,8 +67,38 @@ Khớp CMS boards + FE `RegistrationScheduleService`:
 
 ## 3. Endpoints — DRIVER / INFO (scope `driver` hoặc `read`)
 
-Nhận diện xe: `plate` (normalize: UPPER, bỏ non-alphanumeric) + `phoneLast4` (4 chữ số).  
-Mismatch / not found → cùng **404** `{ "code": "NOT_FOUND", "message": "Không tìm thấy xe phù hợp" }` (không enumeration).
+### Driver identity (plate **or** phoneLast4)
+
+Áp dụng cho 4 endpoint: `driver/my-vehicle`, `queue-position`, `call-status`, `inspection`.
+
+| Input | Behaviour |
+|---|---|
+| `plate` only | Normalize plate; latest registration in business window |
+| `phoneLast4` only | Match phones ending with those 4 digits (window first, then recent active). **1 plate** → found; **>1** → `AMBIGUOUS`; **0** → `NOT_FOUND` |
+| both | Must match plate **and** phone (previous behaviour) |
+| neither | **400** `VALIDATION_ERROR` — `"Cần biển số (plate) hoặc 4 số cuối SĐT (phoneLast4)"` |
+
+Owner accepted privacy trade-off: knowing a plate alone can reveal that truck’s status. Full phone numbers are **never** returned.
+
+**Ambiguous (phone-only, multiple plates)** — HTTP **409**, envelope:
+
+```json
+{
+  "success": false,
+  "code": "AMBIGUOUS",
+  "message": "Có nhiều xe trùng 4 số cuối SĐT. Vui lòng cung cấp biển số.",
+  "data": {
+    "matchStatus": "ambiguous",
+    "matchCount": 2,
+    "maskedPlates": ["30G***71", "61C***45"],
+    "messageVi": "Có nhiều xe trùng 4 số cuối SĐT. Vui lòng cung cấp biển số."
+  }
+}
+```
+
+Python chatbot: if `code == "AMBIGUOUS"`, ask user for `plate` (optionally show `data.maskedPlates`), then retry with plate.
+
+Not found → **404** `{ "code": "NOT_FOUND", "message": "Không tìm thấy xe phù hợp" }`.
 
 ### 3.1 `GET /api/chatbot/driver/my-vehicle`
 
@@ -78,11 +108,13 @@ Mismatch / not found → cùng **404** `{ "code": "NOT_FOUND", "message": "Khôn
 | **Scope** | driver / read |
 | **SP** | `SP_Chatbot_DriverMyVehicle` |
 
-**Query:** `plate` (string), `phoneLast4` (string, `\d{4}`)
+**Query:** `plate` (optional string), `phoneLast4` (optional `\d{4}`) — **at least one required**
 
 **Example**
 
 ```http
+GET /api/chatbot/driver/my-vehicle?plate=61C-12345
+GET /api/chatbot/driver/my-vehicle?phoneLast4=4567
 GET /api/chatbot/driver/my-vehicle?plate=61C-12345&phoneLast4=4567
 X-Api-Key: <driver-or-read-key>
 ```
@@ -104,22 +136,25 @@ X-Api-Key: <driver-or-read-key>
 }
 ```
 
-**Errors:** 400 `VALIDATION_ERROR`, 404 `NOT_FOUND`, 401/403
+**Errors:** 400 `VALIDATION_ERROR`, 404 `NOT_FOUND`, 409 `AMBIGUOUS`, 401/403
 
 **Tool description**
 
 ```json
 {
   "name": "driver_my_vehicle",
-  "description_vi": "Tra cứu xe của tài xế: số thứ tự, giờ đăng ký, ngày nghiệp vụ, giai đoạn B1–B6 và danh sách (online sau cut-off / đến nhà máy).",
-  "description_en": "Look up the driver's vehicle: queue number, registration time, business date, stage B1–B6, and list (online after cut-off vs at factory).",
+  "description_vi": "Tra cứu xe của tài xế bằng biển số và/hoặc 4 số cuối SĐT: STT, giờ đăng ký, ngày nghiệp vụ, giai đoạn B1–B6. Nếu phoneLast4 trùng nhiều xe → AMBIGUOUS (maskedPlates).",
+  "description_en": "Look up driver vehicle by plate and/or phone last-4. Ambiguous phone matches return code AMBIGUOUS with maskedPlates.",
   "parameters": {
     "type": "object",
     "properties": {
-      "plate": { "type": "string", "description": "License plate (any punctuation OK; normalized server-side)" },
-      "phoneLast4": { "type": "string", "pattern": "^\\d{4}$", "description": "Last 4 digits of registered phone" }
+      "plate": { "type": "string", "description": "License plate (optional if phoneLast4 set)" },
+      "phoneLast4": { "type": "string", "pattern": "^\\d{4}$", "description": "Last 4 phone digits (optional if plate set)" }
     },
-    "required": ["plate", "phoneLast4"]
+    "anyOf": [
+      { "required": ["plate"] },
+      { "required": ["phoneLast4"] }
+    ]
   }
 }
 ```
@@ -155,20 +190,20 @@ Trả `null` khi `sampleCount < 3`.
 }
 ```
 
-**Tool**
+**Tool** — same identity as §3 (plate and/or phoneLast4; may return `AMBIGUOUS`).
 
 ```json
 {
   "name": "driver_queue_position",
-  "description_vi": "Vị trí xếp hàng: số xe phía trước và ước lượng phút chờ (null nếu chưa đủ mẫu).",
-  "description_en": "Queue position: vehicles ahead and estimated wait minutes (null if insufficient samples).",
+  "description_vi": "Vị trí xếp hàng: số xe phía trước và ước lượng phút chờ (null nếu chưa đủ mẫu). Nhận diện: plate và/hoặc phoneLast4.",
+  "description_en": "Queue position: vehicles ahead and estimated wait minutes (null if insufficient samples). Identity: plate and/or phoneLast4.",
   "parameters": {
     "type": "object",
     "properties": {
       "plate": { "type": "string" },
       "phoneLast4": { "type": "string", "pattern": "^\\d{4}$" }
     },
-    "required": ["plate", "phoneLast4"]
+    "anyOf": [{ "required": ["plate"] }, { "required": ["phoneLast4"] }]
   }
 }
 ```
@@ -183,7 +218,7 @@ Trả `null` khi `sampleCount < 3`.
 | **Scope** | driver / read |
 | **SP** | `SP_Chatbot_DriverCallStatus` |
 
-**Tool:** `driver_call_status` — same `plate` + `phoneLast4` schema.
+**Tool:** `driver_call_status` — same plate and/or phoneLast4 identity (§3); may return `AMBIGUOUS`.
 
 ---
 
@@ -326,10 +361,11 @@ Kept in code; require `ChatbotApi:WritesEnabled=true` **and** scope `write`.
 | HTTP | `code` | Ý nghĩa |
 |---|---|---|
 | 200 | `OK` | Thành công |
-| 400 | `VALIDATION_ERROR` | Sai input |
+| 400 | `VALIDATION_ERROR` | Sai input (thiếu plate và phoneLast4, v.v.) |
 | 401 | `UNAUTHORIZED`, `AUTH_NOT_CONFIGURED` | Key |
 | 403 | `FORBIDDEN` | Thiếu scope |
 | 404 | `NOT_FOUND`, `WRITES_DISABLED` | Không thấy / write tắt |
+| 409 | `AMBIGUOUS` | phoneLast4 trùng nhiều biển — xem `data.maskedPlates` |
 | 500 | `SERVER_ERROR` | Lỗi hệ thống |
 
 ---

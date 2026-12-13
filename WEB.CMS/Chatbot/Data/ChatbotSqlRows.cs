@@ -2,6 +2,9 @@ namespace WEB.CMS.Chatbot.Data
 {
     public sealed class ChatbotDriverVehicleRow
     {
+        public string? MatchStatus { get; set; }
+        public int MatchCount { get; set; }
+        public string? MaskedPlate { get; set; }
         public int Id { get; set; }
         public int? RecordNumber { get; set; }
         public int? LoadingOrder { get; set; }
@@ -29,6 +32,9 @@ namespace WEB.CMS.Chatbot.Data
 
     public sealed class ChatbotQueuePositionRow
     {
+        public string? MatchStatus { get; set; }
+        public int MatchCount { get; set; }
+        public string? MaskedPlate { get; set; }
         public int Id { get; set; }
         public int VehiclesAhead { get; set; }
         public double? AvgMinutesPerVehicle { get; set; }
@@ -41,6 +47,9 @@ namespace WEB.CMS.Chatbot.Data
 
     public sealed class ChatbotCallStatusRow
     {
+        public string? MatchStatus { get; set; }
+        public int MatchCount { get; set; }
+        public string? MaskedPlate { get; set; }
         public int Id { get; set; }
         public int CalledToScale { get; set; }
         public DateTime? CalledToScaleAt { get; set; }
@@ -54,6 +63,9 @@ namespace WEB.CMS.Chatbot.Data
 
     public sealed class ChatbotInspectionRow
     {
+        public string? MatchStatus { get; set; }
+        public int MatchCount { get; set; }
+        public string? MaskedPlate { get; set; }
         public int Id { get; set; }
         public DateTime? ExpirationDate { get; set; }
         public int Status { get; set; }

@@ -58,6 +58,16 @@ public class ChatbotSqlScriptTests
                 continue;
             }
 
+            // 11 re-applies helpers + driver SPs (has NOLOCK in SP bodies)
+            if (name.StartsWith("11_"))
+            {
+                Assert.Contains("CREATE OR ALTER", text, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("SP_Chatbot_DriverMyVehicle", text, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("fn_Chatbot_DriverResolveIdentity", text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("sp_executesql", text, StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+
             Assert.Contains("CREATE OR ALTER", text, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("@", text);
             Assert.DoesNotContain("sp_executesql", text, StringComparison.OrdinalIgnoreCase);

@@ -6,10 +6,72 @@ namespace WEB.CMS.Tests.Fakes;
 public sealed class FakeChatbotReadRepository : IChatbotReadRepository
 {
     public TimeSpan TimeReset { get; set; } = new(17, 55, 0);
-    public ChatbotDriverVehicleRow? DriverVehicle { get; set; }
-    public ChatbotQueuePositionRow? QueuePosition { get; set; }
-    public ChatbotCallStatusRow? CallStatus { get; set; }
-    public ChatbotInspectionRow? Inspection { get; set; }
+    public List<ChatbotDriverVehicleRow> DriverVehicles { get; set; } = new();
+    public List<ChatbotQueuePositionRow> QueuePositions { get; set; } = new();
+    public List<ChatbotCallStatusRow> CallStatuses { get; set; } = new();
+    public List<ChatbotInspectionRow> Inspections { get; set; } = new();
+
+    /// <summary>Convenience setter for single found row (tests).</summary>
+    public ChatbotDriverVehicleRow? DriverVehicle
+    {
+        get => DriverVehicles.FirstOrDefault();
+        set
+        {
+            DriverVehicles.Clear();
+            if (value != null)
+            {
+                value.MatchStatus ??= "found";
+                if (value.MatchCount <= 0) value.MatchCount = 1;
+                DriverVehicles.Add(value);
+            }
+        }
+    }
+
+    public ChatbotQueuePositionRow? QueuePosition
+    {
+        get => QueuePositions.FirstOrDefault();
+        set
+        {
+            QueuePositions.Clear();
+            if (value != null)
+            {
+                value.MatchStatus ??= "found";
+                if (value.MatchCount <= 0) value.MatchCount = 1;
+                QueuePositions.Add(value);
+            }
+        }
+    }
+
+    public ChatbotCallStatusRow? CallStatus
+    {
+        get => CallStatuses.FirstOrDefault();
+        set
+        {
+            CallStatuses.Clear();
+            if (value != null)
+            {
+                value.MatchStatus ??= "found";
+                if (value.MatchCount <= 0) value.MatchCount = 1;
+                CallStatuses.Add(value);
+            }
+        }
+    }
+
+    public ChatbotInspectionRow? Inspection
+    {
+        get => Inspections.FirstOrDefault();
+        set
+        {
+            Inspections.Clear();
+            if (value != null)
+            {
+                value.MatchStatus ??= "found";
+                if (value.MatchCount <= 0) value.MatchCount = 1;
+                Inspections.Add(value);
+            }
+        }
+    }
+
     public ChatbotRegistrationRulesRow? RegistrationRules { get; set; }
     public List<ChatbotTroughBoardRow> Troughs { get; set; } = new();
     public List<ChatbotWeighingExceptionRow> WeighingExceptions { get; set; } = new();
@@ -23,40 +85,40 @@ public sealed class FakeChatbotReadRepository : IChatbotReadRepository
     public Task<TimeSpan> GetTimeResetAsync(CancellationToken ct = default) =>
         Task.FromResult(TimeReset);
 
-    public Task<ChatbotDriverVehicleRow?> FindDriverVehicleAsync(
-        string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+    public Task<IReadOnlyList<ChatbotDriverVehicleRow>> FindDriverVehicleAsync(
+        string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
         CancellationToken ct = default)
     {
         LastNormalizedPlate = normalizedPlate;
         LastPhoneLast4 = phoneLast4;
-        return Task.FromResult(DriverVehicle);
+        return Task.FromResult((IReadOnlyList<ChatbotDriverVehicleRow>)DriverVehicles);
     }
 
-    public Task<ChatbotQueuePositionRow?> GetDriverQueuePositionAsync(
-        string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+    public Task<IReadOnlyList<ChatbotQueuePositionRow>> GetDriverQueuePositionAsync(
+        string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
         CancellationToken ct = default)
     {
         LastNormalizedPlate = normalizedPlate;
         LastPhoneLast4 = phoneLast4;
-        return Task.FromResult(QueuePosition);
+        return Task.FromResult((IReadOnlyList<ChatbotQueuePositionRow>)QueuePositions);
     }
 
-    public Task<ChatbotCallStatusRow?> GetDriverCallStatusAsync(
-        string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+    public Task<IReadOnlyList<ChatbotCallStatusRow>> GetDriverCallStatusAsync(
+        string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
         CancellationToken ct = default)
     {
         LastNormalizedPlate = normalizedPlate;
         LastPhoneLast4 = phoneLast4;
-        return Task.FromResult(CallStatus);
+        return Task.FromResult((IReadOnlyList<ChatbotCallStatusRow>)CallStatuses);
     }
 
-    public Task<ChatbotInspectionRow?> GetDriverInspectionAsync(
-        string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+    public Task<IReadOnlyList<ChatbotInspectionRow>> GetDriverInspectionAsync(
+        string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
         CancellationToken ct = default)
     {
         LastNormalizedPlate = normalizedPlate;
         LastPhoneLast4 = phoneLast4;
-        return Task.FromResult(Inspection);
+        return Task.FromResult((IReadOnlyList<ChatbotInspectionRow>)Inspections);
     }
 
     public Task<ChatbotRegistrationRulesRow?> GetRegistrationRulesAsync(

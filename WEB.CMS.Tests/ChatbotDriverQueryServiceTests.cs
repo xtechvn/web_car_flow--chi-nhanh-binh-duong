@@ -6,6 +6,7 @@ using WEB.CMS.Chatbot.Cache;
 using WEB.CMS.Chatbot.Data;
 using WEB.CMS.Chatbot.Models;
 using WEB.CMS.Chatbot.Services;
+using WEB.CMS.Controllers.API.Chatbot;
 using WEB.CMS.Tests.Fakes;
 
 namespace WEB.CMS.Tests;
@@ -34,24 +35,26 @@ public class ChatbotDriverQueryServiceTests
     }
 
     [Fact]
-    public async Task MyVehicle_mismatch_returns_null_same_as_not_found()
+    public async Task MyVehicle_mismatch_returns_not_found()
     {
         var fake = new FakeChatbotReadRepository { DriverVehicle = null };
         var svc = Create(fake);
-        var (data, rows) = await svc.GetMyVehicleAsync("61C-12345", "4567");
-        Assert.Null(data);
-        Assert.Equal(0, rows);
+        var result = await svc.GetMyVehicleAsync("61C-12345", "4567");
+        Assert.Equal(ChatbotDriverLookupResult<object>.StatusNotFound, result.MatchStatus);
+        Assert.Null(result.Data);
         Assert.Equal("61C12345", fake.LastNormalizedPlate);
         Assert.Equal("4567", fake.LastPhoneLast4);
     }
 
     [Fact]
-    public async Task MyVehicle_golden_json()
+    public async Task MyVehicle_plate_only_ok()
     {
         var fake = new FakeChatbotReadRepository
         {
             DriverVehicle = new ChatbotDriverVehicleRow
             {
+                MatchStatus = "found",
+                MatchCount = 1,
                 Id = 10,
                 RecordNumber = 15,
                 LoadingOrder = 3,
@@ -64,13 +67,62 @@ public class ChatbotDriverQueryServiceTests
             }
         };
         var svc = Create(fake);
-        var (data, _) = await svc.GetMyVehicleAsync("61C-12345", "4567");
-        Assert.NotNull(data);
-        Assert.Equal("B1", data!.CurrentStage);
-        Assert.DoesNotContain("Phone", JsonSerializer.Serialize(data, JsonOpts), StringComparison.OrdinalIgnoreCase);
+        var result = await svc.GetMyVehicleAsync("61C-12345", null);
+        Assert.Equal("found", result.MatchStatus);
+        Assert.NotNull(result.Data);
+        Assert.Equal("61C12345", fake.LastNormalizedPlate);
+        Assert.Null(fake.LastPhoneLast4);
+    }
+
+    [Fact]
+    public async Task MyVehicle_phone_only_ambiguous()
+    {
+        var fake = new FakeChatbotReadRepository
+        {
+            DriverVehicles =
+            {
+                new ChatbotDriverVehicleRow { MatchStatus = "ambiguous", MatchCount = 2, MaskedPlate = "30G***71" },
+                new ChatbotDriverVehicleRow { MatchStatus = "ambiguous", MatchCount = 2, MaskedPlate = "61C***45" }
+            }
+        };
+        var svc = Create(fake);
+        var result = await svc.GetMyVehicleAsync(null, "4567");
+        Assert.Equal("ambiguous", result.MatchStatus);
+        Assert.Null(result.Data);
+        Assert.NotNull(result.Ambiguous);
+        Assert.Equal(2, result.Ambiguous!.MatchCount);
+        Assert.Equal(new[] { "30G***71", "61C***45" }, result.Ambiguous.MaskedPlates);
+        Assert.DoesNotContain("Phone", JsonSerializer.Serialize(result.Ambiguous, JsonOpts), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task MyVehicle_golden_json()
+    {
+        var fake = new FakeChatbotReadRepository
+        {
+            DriverVehicle = new ChatbotDriverVehicleRow
+            {
+                MatchStatus = "found",
+                MatchCount = 1,
+                Id = 10,
+                RecordNumber = 15,
+                LoadingOrder = 3,
+                VehicleNumber = "61C12345",
+                RegisterDateOnline = new DateTime(2026, 12, 13, 8, 30, 0),
+                BusinessDate = new DateTime(2026, 12, 13),
+                ListKind = "at_factory",
+                VehicleStatus = 0,
+                VehicleArrivalDate = new DateTime(2026, 12, 13, 9, 0, 0)
+            }
+        };
+        var svc = Create(fake);
+        var result = await svc.GetMyVehicleAsync("61C-12345", "4567");
+        Assert.NotNull(result.Data);
+        Assert.Equal("B1", result.Data!.CurrentStage);
+        Assert.DoesNotContain("Phone", JsonSerializer.Serialize(result.Data, JsonOpts), StringComparison.OrdinalIgnoreCase);
 
         var golden = await File.ReadAllTextAsync(GoldenPath("driver_my_vehicle.json"));
-        AssertJsonEqual(golden, data);
+        AssertJsonEqual(golden, result.Data);
     }
 
     [Fact]
@@ -80,6 +132,7 @@ public class ChatbotDriverQueryServiceTests
         {
             QueuePosition = new ChatbotQueuePositionRow
             {
+                MatchStatus = "found",
                 Id = 1,
                 VehiclesAhead = 4,
                 AvgMinutesPerVehicle = 12,
@@ -91,13 +144,13 @@ public class ChatbotDriverQueryServiceTests
             }
         };
         var svc = Create(fake);
-        var (data, _) = await svc.GetQueuePositionAsync("61C12345", "4567");
-        Assert.NotNull(data);
-        Assert.Null(data!.EstimatedWaitMinutes);
-        Assert.Equal(4, data.VehiclesAhead);
+        var result = await svc.GetQueuePositionAsync("61C12345", "4567");
+        Assert.NotNull(result.Data);
+        Assert.Null(result.Data!.EstimatedWaitMinutes);
+        Assert.Equal(4, result.Data.VehiclesAhead);
 
         var golden = await File.ReadAllTextAsync(GoldenPath("driver_queue_position.json"));
-        AssertJsonEqual(golden, data);
+        AssertJsonEqual(golden, result.Data);
     }
 
     [Fact]
@@ -107,6 +160,7 @@ public class ChatbotDriverQueryServiceTests
         {
             CallStatus = new ChatbotCallStatusRow
             {
+                MatchStatus = "found",
                 Id = 1,
                 CalledToScale = 1,
                 CalledToScaleAt = new DateTime(2026, 12, 13, 10, 0, 0),
@@ -119,6 +173,7 @@ public class ChatbotDriverQueryServiceTests
             },
             Inspection = new ChatbotInspectionRow
             {
+                MatchStatus = "found",
                 Id = 1,
                 ExpirationDate = new DateTime(2026, 12, 15),
                 Status = 3
@@ -126,14 +181,14 @@ public class ChatbotDriverQueryServiceTests
         };
         var svc = Create(fake);
 
-        var (call, _) = await svc.GetCallStatusAsync("61C12345", "9999");
-        Assert.NotNull(call);
-        AssertJsonEqual(await File.ReadAllTextAsync(GoldenPath("driver_call_status.json")), call!);
+        var call = await svc.GetCallStatusAsync("61C12345", "9999");
+        Assert.NotNull(call.Data);
+        AssertJsonEqual(await File.ReadAllTextAsync(GoldenPath("driver_call_status.json")), call.Data!);
 
-        var (insp, _) = await svc.GetInspectionAsync("61C12345", "9999");
-        Assert.NotNull(insp);
-        Assert.Equal(3, insp!.Status);
-        AssertJsonEqual(await File.ReadAllTextAsync(GoldenPath("driver_inspection.json")), insp);
+        var insp = await svc.GetInspectionAsync("61C12345", "9999");
+        Assert.NotNull(insp.Data);
+        Assert.Equal(3, insp.Data!.Status);
+        AssertJsonEqual(await File.ReadAllTextAsync(GoldenPath("driver_inspection.json")), insp.Data);
     }
 
     [Fact]
@@ -158,6 +213,35 @@ public class ChatbotDriverQueryServiceTests
         Assert.Equal("17:55", data.TimeReset);
         Assert.Equal(15, data.SamePlateLockMinutes);
         Assert.Contains("TIME_RESET", data.ExplanationVi);
+    }
+
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData("", "", false)]
+    [InlineData("61C12345", null, true)]
+    [InlineData(null, "4567", true)]
+    [InlineData("61C12345", "4567", true)]
+    [InlineData("61C12345", "12", false)]
+    public void TryIdentity_combinations(string? plate, string? phone, bool ok)
+    {
+        Assert.Equal(ok, ChatbotDriverQueryService.TryIdentity(plate, phone, out _, out _));
+    }
+
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData("61C", null, true)]
+    [InlineData(null, "4567", true)]
+    [InlineData(null, "45", false)]
+    public void ValidateIdentity_combinations(string? plate, string? phone, bool ok)
+    {
+        Assert.Equal(ok, ChatbotDriverController.ValidateIdentity(plate, phone, out _));
+    }
+
+    [Fact]
+    public void MaskPlate_format()
+    {
+        Assert.Equal("30G***71", ChatbotPlateNormalizer.MaskPlate("30G12371"));
+        Assert.Equal("61C***45", ChatbotPlateNormalizer.MaskPlate("61C-12345"));
     }
 
     private static string GoldenPath(string name) =>

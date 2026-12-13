@@ -11,8 +11,8 @@ namespace WEB.CMS.Chatbot.Models
         public static ChatbotApiEnvelope<T> Ok(T data, string? message = null, string code = "OK") =>
             new() { Success = true, Code = code, Message = message, Data = data };
 
-        public static ChatbotApiEnvelope<T> Fail(string message, string code = "ERROR") =>
-            new() { Success = false, Code = code, Message = message, Data = default };
+        public static ChatbotApiEnvelope<T> Fail(string message, string code = "ERROR", T? data = default) =>
+            new() { Success = false, Code = code, Message = message, Data = data };
     }
 
     public class ChatbotPagedResult<T>

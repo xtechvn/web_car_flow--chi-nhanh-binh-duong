@@ -1,17 +1,14 @@
 -- SP_Chatbot_DriverQueuePosition
--- Vehicles ahead in same stage/list + estimated wait from today's averages.
--- Formula (documented for API):
---   estimatedWaitMinutes = vehiclesAhead * avgMinutesPerVehicle
---   avgMinutesPerVehicle = AVG(stage duration minutes) for completed peers same stage today
---   NULL estimate when SampleCount < 3
+-- Identity via fn_Chatbot_DriverResolveIdentity (plate | phone4 | both).
+-- estimatedWaitMinutes = vehiclesAhead * avgMinutesPerVehicle; NULL when SampleCount < 3
 -- Isolation: NOLOCK (see README).
 
 SET NOCOUNT ON;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.SP_Chatbot_DriverQueuePosition
-    @NormalizedPlate NVARCHAR(50),
-    @PhoneLast4      CHAR(4),
+    @NormalizedPlate NVARCHAR(50) = NULL,
+    @PhoneLast4      NVARCHAR(4)  = NULL,
     @Cutoff          DATETIME,
     @BusinessDate    DATE,
     @Top             INT = 50
@@ -23,6 +20,35 @@ BEGIN
     IF (@Top > 200) SET @Top = 200;
 
     DECLARE @PrevFloor DATETIME = DATEADD(MINUTE, -5, DATEADD(DAY, -1, @Cutoff));
+
+    IF EXISTS (
+        SELECT 1 FROM dbo.fn_Chatbot_DriverResolveIdentity(@NormalizedPlate, @PhoneLast4, @Cutoff) AS R
+        WHERE R.MatchStatus = N'ambiguous')
+    BEGIN
+        SELECT TOP (@Top)
+            R.MatchStatus,
+            R.MatchCount,
+            R.MaskedPlate,
+            CAST(NULL AS INT) AS Id,
+            CAST(NULL AS INT) AS VehiclesAhead,
+            CAST(NULL AS FLOAT) AS AvgMinutesPerVehicle,
+            CAST(NULL AS INT) AS SampleCount,
+            CAST(NULL AS INT) AS EstimatedWaitMinutes,
+            CAST(NULL AS NVARCHAR(20)) AS CurrentStage,
+            CAST(NULL AS NVARCHAR(50)) AS ListKind,
+            CAST(NULL AS INT) AS RecordNumber
+        FROM dbo.fn_Chatbot_DriverResolveIdentity(@NormalizedPlate, @PhoneLast4, @Cutoff) AS R
+        WHERE R.MatchStatus = N'ambiguous'
+        ORDER BY R.MaskedPlate;
+        RETURN;
+    END
+
+    DECLARE @TargetId INT =
+        (SELECT TOP (1) R.TargetId
+         FROM dbo.fn_Chatbot_DriverResolveIdentity(@NormalizedPlate, @PhoneLast4, @Cutoff) AS R
+         WHERE R.MatchStatus = N'found' AND R.TargetId IS NOT NULL);
+
+    IF (@TargetId IS NULL) RETURN;
 
     ;WITH Target AS (
         SELECT TOP (1)
@@ -55,10 +81,7 @@ BEGIN
                 ELSE N'registered'
             END AS CurrentStage
         FROM dbo.VehicleInspection AS V WITH (NOLOCK)
-        WHERE dbo.fn_Chatbot_NormalizePlate(V.VehicleNumber) = @NormalizedPlate
-          AND RIGHT(dbo.fn_Chatbot_DigitsOnly(V.PhoneNumber), 4) = @PhoneLast4
-          AND V.RegisterDateOnline >= @PrevFloor
-        ORDER BY V.RegisterDateOnline DESC, V.Id DESC
+        WHERE V.Id = @TargetId
     ),
     Peers AS (
         SELECT
@@ -77,7 +100,6 @@ BEGIN
                 WHEN V.VehicleStatus IN (0, 2) OR V.VehicleArrivalDate IS NOT NULL THEN N'B1'
                 ELSE N'registered'
             END AS CurrentStage,
-            /* stage duration proxy: arrival → trough out or weigh complete */
             CASE
                 WHEN V.VehicleWeighingTimeComplete IS NOT NULL AND V.VehicleArrivalDate IS NOT NULL
                     THEN DATEDIFF(MINUTE, V.VehicleArrivalDate, V.VehicleWeighingTimeComplete)
@@ -90,6 +112,9 @@ BEGIN
           AND V.RegisterDateOnline <= DATEADD(DAY, 1, @Cutoff)
     )
     SELECT TOP (@Top)
+        N'found' AS MatchStatus,
+        1 AS MatchCount,
+        CAST(NULL AS NVARCHAR(50)) AS MaskedPlate,
         T.Id,
         (
             SELECT COUNT(*)

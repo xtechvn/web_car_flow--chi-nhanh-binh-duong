@@ -4,6 +4,15 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Driver lookup: plate **or** phoneLast4 (+ AMBIGUOUS)
+
+**Mục đích:** 4 endpoint tài xế nhận `plate` và/hoặc `phoneLast4` (không bắt buộc cả hai). Phone-only trùng nhiều biển → HTTP 409 `AMBIGUOUS` + `maskedPlates`.
+
+**SQL:** `fn_Chatbot_MaskPlate`, `fn_Chatbot_DriverResolveIdentity`; ALTER `SP_Chatbot_Driver*` trong `01`–`04` và `11_alter_driver_lookup_plate_or_phone.sql`.  
+**API:** docs §3; cache key `p:…|h:…`. Không đổi SP/table CMS ngoài chatbot.
+
+---
+
 ## 2026-12-13 – Chatbot read latency: Redis cache-aside + p95 ≤ 300 ms
 
 **Mục đích:** Mọi GET `/api/chatbot` target p95 ≤ 300 ms server-side; cache-aside Redis (reuse `RedisConn` / appsettings hiện có); fail-open; TTL-only (không hook CMS write paths).

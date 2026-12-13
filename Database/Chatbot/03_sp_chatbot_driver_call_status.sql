@@ -1,13 +1,13 @@
 -- SP_Chatbot_DriverCallStatus
--- Called to scale / trough, trough number + status + since-when.
+-- Identity via fn_Chatbot_DriverResolveIdentity (plate | phone4 | both).
 -- Isolation: NOLOCK (see README).
 
 SET NOCOUNT ON;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.SP_Chatbot_DriverCallStatus
-    @NormalizedPlate NVARCHAR(50),
-    @PhoneLast4      CHAR(4),
+    @NormalizedPlate NVARCHAR(50) = NULL,
+    @PhoneLast4      NVARCHAR(4)  = NULL,
     @Cutoff          DATETIME,
     @BusinessDate    DATE,
     @Top             INT = 50
@@ -18,9 +18,40 @@ BEGIN
     IF (@Top IS NULL OR @Top < 1) SET @Top = 50;
     IF (@Top > 200) SET @Top = 200;
 
-    DECLARE @PrevFloor DATETIME = DATEADD(MINUTE, -5, DATEADD(DAY, -1, @Cutoff));
+    IF EXISTS (
+        SELECT 1 FROM dbo.fn_Chatbot_DriverResolveIdentity(@NormalizedPlate, @PhoneLast4, @Cutoff) AS R
+        WHERE R.MatchStatus = N'ambiguous')
+    BEGIN
+        SELECT TOP (@Top)
+            R.MatchStatus,
+            R.MatchCount,
+            R.MaskedPlate,
+            CAST(NULL AS INT) AS Id,
+            CAST(NULL AS INT) AS CalledToScale,
+            CAST(NULL AS DATETIME) AS CalledToScaleAt,
+            CAST(NULL AS INT) AS CalledToTrough,
+            CAST(NULL AS DATETIME) AS CalledToTroughAt,
+            CAST(NULL AS INT) AS TroughNumber,
+            CAST(NULL AS INT) AS TroughStatus,
+            CAST(NULL AS NVARCHAR(200)) AS TroughStatusLabelVi,
+            CAST(NULL AS DATETIME) AS TroughStatusSince
+        FROM dbo.fn_Chatbot_DriverResolveIdentity(@NormalizedPlate, @PhoneLast4, @Cutoff) AS R
+        WHERE R.MatchStatus = N'ambiguous'
+        ORDER BY R.MaskedPlate;
+        RETURN;
+    END
+
+    DECLARE @TargetId INT =
+        (SELECT TOP (1) R.TargetId
+         FROM dbo.fn_Chatbot_DriverResolveIdentity(@NormalizedPlate, @PhoneLast4, @Cutoff) AS R
+         WHERE R.MatchStatus = N'found' AND R.TargetId IS NOT NULL);
+
+    IF (@TargetId IS NULL) RETURN;
 
     SELECT TOP (@Top)
+        N'found' AS MatchStatus,
+        1 AS MatchCount,
+        CAST(NULL AS NVARCHAR(50)) AS MaskedPlate,
         V.Id,
         CASE WHEN V.VehicleWeighingTimeComeIn IS NOT NULL OR V.VehicleWeighingType = 0 THEN 1 ELSE 0 END AS CalledToScale,
         V.VehicleWeighingTimeComeIn AS CalledToScaleAt,
@@ -38,9 +69,6 @@ BEGIN
     FROM dbo.VehicleInspection AS V WITH (NOLOCK)
     LEFT JOIN dbo.AllCode AS ac WITH (NOLOCK)
         ON ac.Type = N'VEHICLETROUGH_STATUS' AND ac.CodeValue = V.VehicleTroughStatus
-    WHERE dbo.fn_Chatbot_NormalizePlate(V.VehicleNumber) = @NormalizedPlate
-      AND RIGHT(dbo.fn_Chatbot_DigitsOnly(V.PhoneNumber), 4) = @PhoneLast4
-      AND V.RegisterDateOnline >= @PrevFloor
-    ORDER BY V.RegisterDateOnline DESC, V.Id DESC;
+    WHERE V.Id = @TargetId;
 END
 GO

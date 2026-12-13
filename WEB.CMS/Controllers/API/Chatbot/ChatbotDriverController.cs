@@ -29,9 +29,9 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
         [HttpGet("driver/my-vehicle")]
         [ChatbotApiKey(ChatbotPermission.Driver)]
-        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotDriverMyVehicleDto>>> MyVehicle(
-            [FromQuery] string plate,
-            [FromQuery] string phoneLast4,
+        public async Task<ActionResult> MyVehicle(
+            [FromQuery] string? plate,
+            [FromQuery] string? phoneLast4,
             CancellationToken ct)
         {
             var sw = ChatbotAuditLogger.StartTimer();
@@ -43,17 +43,8 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
             try
             {
-                var (data, rows) = await _query.GetMyVehicleAsync(plate, phoneLast4, ct);
-                if (data == null)
-                {
-                    _audit.LogApiCall(HttpContext, "GET driver/my-vehicle", sw.ElapsedMilliseconds, 0, false, "NOT_FOUND");
-                    return NotFound(ChatbotApiEnvelope<object>.Fail(
-                        ChatbotDriverQueryService.GenericNotFoundMessage,
-                        ChatbotDriverQueryService.GenericNotFoundCode));
-                }
-
-                _audit.LogApiCall(HttpContext, "GET driver/my-vehicle", sw.ElapsedMilliseconds, rows, true);
-                return Ok(ChatbotApiEnvelope<ChatbotDriverMyVehicleDto>.Ok(data));
+                var result = await _query.GetMyVehicleAsync(plate, phoneLast4, ct);
+                return DriverLookupResponse(result, "GET driver/my-vehicle", sw.ElapsedMilliseconds);
             }
             catch (Exception ex)
             {
@@ -65,9 +56,9 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
         [HttpGet("driver/queue-position")]
         [ChatbotApiKey(ChatbotPermission.Driver)]
-        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotDriverQueuePositionDto>>> QueuePosition(
-            [FromQuery] string plate,
-            [FromQuery] string phoneLast4,
+        public async Task<ActionResult> QueuePosition(
+            [FromQuery] string? plate,
+            [FromQuery] string? phoneLast4,
             CancellationToken ct)
         {
             var sw = ChatbotAuditLogger.StartTimer();
@@ -79,17 +70,8 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
             try
             {
-                var (data, rows) = await _query.GetQueuePositionAsync(plate, phoneLast4, ct);
-                if (data == null)
-                {
-                    _audit.LogApiCall(HttpContext, "GET driver/queue-position", sw.ElapsedMilliseconds, 0, false, "NOT_FOUND");
-                    return NotFound(ChatbotApiEnvelope<object>.Fail(
-                        ChatbotDriverQueryService.GenericNotFoundMessage,
-                        ChatbotDriverQueryService.GenericNotFoundCode));
-                }
-
-                _audit.LogApiCall(HttpContext, "GET driver/queue-position", sw.ElapsedMilliseconds, rows, true);
-                return Ok(ChatbotApiEnvelope<ChatbotDriverQueuePositionDto>.Ok(data));
+                var result = await _query.GetQueuePositionAsync(plate, phoneLast4, ct);
+                return DriverLookupResponse(result, "GET driver/queue-position", sw.ElapsedMilliseconds);
             }
             catch (Exception ex)
             {
@@ -101,9 +83,9 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
         [HttpGet("driver/call-status")]
         [ChatbotApiKey(ChatbotPermission.Driver)]
-        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotDriverCallStatusDto>>> CallStatus(
-            [FromQuery] string plate,
-            [FromQuery] string phoneLast4,
+        public async Task<ActionResult> CallStatus(
+            [FromQuery] string? plate,
+            [FromQuery] string? phoneLast4,
             CancellationToken ct)
         {
             var sw = ChatbotAuditLogger.StartTimer();
@@ -115,17 +97,8 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
             try
             {
-                var (data, rows) = await _query.GetCallStatusAsync(plate, phoneLast4, ct);
-                if (data == null)
-                {
-                    _audit.LogApiCall(HttpContext, "GET driver/call-status", sw.ElapsedMilliseconds, 0, false, "NOT_FOUND");
-                    return NotFound(ChatbotApiEnvelope<object>.Fail(
-                        ChatbotDriverQueryService.GenericNotFoundMessage,
-                        ChatbotDriverQueryService.GenericNotFoundCode));
-                }
-
-                _audit.LogApiCall(HttpContext, "GET driver/call-status", sw.ElapsedMilliseconds, rows, true);
-                return Ok(ChatbotApiEnvelope<ChatbotDriverCallStatusDto>.Ok(data));
+                var result = await _query.GetCallStatusAsync(plate, phoneLast4, ct);
+                return DriverLookupResponse(result, "GET driver/call-status", sw.ElapsedMilliseconds);
             }
             catch (Exception ex)
             {
@@ -137,9 +110,9 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
         [HttpGet("driver/inspection")]
         [ChatbotApiKey(ChatbotPermission.Driver)]
-        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotDriverInspectionDto>>> Inspection(
-            [FromQuery] string plate,
-            [FromQuery] string phoneLast4,
+        public async Task<ActionResult> Inspection(
+            [FromQuery] string? plate,
+            [FromQuery] string? phoneLast4,
             CancellationToken ct)
         {
             var sw = ChatbotAuditLogger.StartTimer();
@@ -151,17 +124,8 @@ namespace WEB.CMS.Controllers.API.Chatbot
 
             try
             {
-                var (data, rows) = await _query.GetInspectionAsync(plate, phoneLast4, ct);
-                if (data == null)
-                {
-                    _audit.LogApiCall(HttpContext, "GET driver/inspection", sw.ElapsedMilliseconds, 0, false, "NOT_FOUND");
-                    return NotFound(ChatbotApiEnvelope<object>.Fail(
-                        ChatbotDriverQueryService.GenericNotFoundMessage,
-                        ChatbotDriverQueryService.GenericNotFoundCode));
-                }
-
-                _audit.LogApiCall(HttpContext, "GET driver/inspection", sw.ElapsedMilliseconds, rows, true);
-                return Ok(ChatbotApiEnvelope<ChatbotDriverInspectionDto>.Ok(data));
+                var result = await _query.GetInspectionAsync(plate, phoneLast4, ct);
+                return DriverLookupResponse(result, "GET driver/inspection", sw.ElapsedMilliseconds);
             }
             catch (Exception ex)
             {
@@ -190,16 +154,47 @@ namespace WEB.CMS.Controllers.API.Chatbot
             }
         }
 
-        private static bool ValidateIdentity(string? plate, string? phoneLast4, out string? error)
+        private ActionResult DriverLookupResponse<T>(
+            ChatbotDriverLookupResult<T> result,
+            string endpoint,
+            long elapsedMs)
+        {
+            if (result.MatchStatus == ChatbotDriverLookupResult<T>.StatusAmbiguous && result.Ambiguous != null)
+            {
+                _audit.LogApiCall(HttpContext, endpoint, elapsedMs, result.Ambiguous.MatchCount, false, ChatbotDriverQueryService.AmbiguousCode);
+                return Conflict(ChatbotApiEnvelope<ChatbotDriverAmbiguousDto>.Fail(
+                    ChatbotDriverQueryService.AmbiguousMessageVi,
+                    ChatbotDriverQueryService.AmbiguousCode,
+                    result.Ambiguous));
+            }
+
+            if (result.MatchStatus == ChatbotDriverLookupResult<T>.StatusFound && result.Data != null)
+            {
+                _audit.LogApiCall(HttpContext, endpoint, elapsedMs, 1, true);
+                return Ok(ChatbotApiEnvelope<T>.Ok(result.Data));
+            }
+
+            _audit.LogApiCall(HttpContext, endpoint, elapsedMs, 0, false, ChatbotDriverQueryService.GenericNotFoundCode);
+            return NotFound(ChatbotApiEnvelope<object>.Fail(
+                ChatbotDriverQueryService.GenericNotFoundMessage,
+                ChatbotDriverQueryService.GenericNotFoundCode));
+        }
+
+        /// <summary>Require plate and/or phoneLast4; validate phone format when provided.</summary>
+        public static bool ValidateIdentity(string? plate, string? phoneLast4, out string? error)
         {
             error = null;
-            if (string.IsNullOrWhiteSpace(plate))
+            var hasPlate = !string.IsNullOrWhiteSpace(plate)
+                           && !string.IsNullOrEmpty(ChatbotPlateNormalizer.Normalize(plate));
+            var hasPhoneInput = !string.IsNullOrWhiteSpace(phoneLast4);
+
+            if (!hasPlate && !hasPhoneInput)
             {
-                error = "Thiếu biển số (plate)";
+                error = ChatbotDriverQueryService.MissingIdentityMessageVi;
                 return false;
             }
 
-            if (!ChatbotPlateNormalizer.TryNormalizePhoneLast4(phoneLast4, out _))
+            if (hasPhoneInput && !ChatbotPlateNormalizer.TryNormalizePhoneLast4(phoneLast4, out _))
             {
                 error = "phoneLast4 phải đúng 4 chữ số";
                 return false;
