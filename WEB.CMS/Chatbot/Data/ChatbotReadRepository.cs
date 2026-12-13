@@ -145,6 +145,50 @@ namespace WEB.CMS.Chatbot.Data
                 return (summary, byShipTo);
             }, ct);
 
+        public Task<IReadOnlyList<ChatbotVehicleObdNetRow>> GetVehicleObdNetBatchAsync(
+            IReadOnlyList<int> vehicleInspectionIds,
+            CancellationToken ct = default) =>
+            Task.Run(() =>
+            {
+                if (vehicleInspectionIds == null || vehicleInspectionIds.Count == 0)
+                    return (IReadOnlyList<ChatbotVehicleObdNetRow>)Array.Empty<ChatbotVehicleObdNetRow>();
+
+                var ids = string.Join(",", vehicleInspectionIds.Where(id => id > 0).Distinct());
+                if (string.IsNullOrEmpty(ids))
+                    return (IReadOnlyList<ChatbotVehicleObdNetRow>)Array.Empty<ChatbotVehicleObdNetRow>();
+
+                return ToList<ChatbotVehicleObdNetRow>(
+                    ExecuteTable(ChatbotProcedureNames.VehicleObdNetBatch,
+                        new[] { new SqlParameter("@Ids", ids) }));
+            }, ct);
+
+        public Task<(
+            ChatbotVehicleWeightHeaderRow? Header,
+            IReadOnlyList<ChatbotObdDeliveryWeightRow> Deliveries,
+            IReadOnlyList<ChatbotTroughWeightRow> Troughs,
+            IReadOnlyList<ChatbotMultiWeightRow> MultiWeights
+        )> GetVehicleWeightsAsync(int vehicleInspectionId, CancellationToken ct = default) =>
+            Task.Run(() =>
+            {
+                var ds = ExecuteSet(ChatbotProcedureNames.VehicleWeights,
+                    new[] { new SqlParameter("@VehicleInspectionId", vehicleInspectionId) });
+
+                var header = ds?.Tables.Count > 0
+                    ? FirstOrDefault<ChatbotVehicleWeightHeaderRow>(ds.Tables[0])
+                    : null;
+                IReadOnlyList<ChatbotObdDeliveryWeightRow> deliveries = ds?.Tables.Count > 1
+                    ? ToList<ChatbotObdDeliveryWeightRow>(ds.Tables[1])
+                    : Array.Empty<ChatbotObdDeliveryWeightRow>();
+                IReadOnlyList<ChatbotTroughWeightRow> troughs = ds?.Tables.Count > 2
+                    ? ToList<ChatbotTroughWeightRow>(ds.Tables[2])
+                    : Array.Empty<ChatbotTroughWeightRow>();
+                IReadOnlyList<ChatbotMultiWeightRow> multi = ds?.Tables.Count > 3
+                    ? ToList<ChatbotMultiWeightRow>(ds.Tables[3])
+                    : Array.Empty<ChatbotMultiWeightRow>();
+
+                return (header, deliveries, troughs, multi);
+            }, ct);
+
         private DataTable ExecuteTable(string procedureName, SqlParameter[] parameters)
         {
             var dataTable = new DataTable();

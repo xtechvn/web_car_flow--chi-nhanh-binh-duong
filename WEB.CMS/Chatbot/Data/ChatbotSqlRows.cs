@@ -9,6 +9,7 @@ namespace WEB.CMS.Chatbot.Data
         public int? RecordNumber { get; set; }
         public int? LoadingOrder { get; set; }
         public string? VehicleNumber { get; set; }
+        public string? PhoneNumber { get; set; }
         public DateTime? RegisterDateOnline { get; set; }
         public DateTime BusinessDate { get; set; }
         public string? ListKind { get; set; }
@@ -134,5 +135,64 @@ namespace WEB.CMS.Chatbot.Data
         public string? ShipToPartyName { get; set; }
         public int Count { get; set; }
         public decimal TotalNetWeight { get; set; }
+    }
+
+    public sealed class ChatbotVehicleObdNetRow
+    {
+        public int VehicleInspectionId { get; set; }
+        public decimal NetWeightKg { get; set; }
+        public decimal? ObdTotalKg { get; set; }
+    }
+
+    public sealed class ChatbotVehicleWeightHeaderRow
+    {
+        public int VehicleInspectionId { get; set; }
+        public string? VehicleNumber { get; set; }
+        public decimal WeighInKg { get; set; }
+        public decimal WeighOutKg { get; set; }
+        public decimal TroughWeightKg { get; set; }
+        public decimal NetRepeatKg { get; set; }
+        public decimal NetTruckKg { get; set; }
+        public decimal NetWeightKg { get; set; }
+        public decimal? ObdTotalKg { get; set; }
+        public decimal? TheoreticalTareKg { get; set; }
+        public decimal? ActualTareKg { get; set; }
+        public decimal? TareDiffKg { get; set; }
+        public decimal? AllowedDiffKg { get; set; }
+        public decimal InspectionMaxLoadKg { get; set; }
+        public decimal CheckLoadKg { get; set; }
+        public string? WeightApproveStatus { get; set; }
+    }
+
+    public sealed class ChatbotObdDeliveryWeightRow
+    {
+        public long Delivery { get; set; }
+        public DateTime? LoadingDate { get; set; }
+        public int? Version { get; set; }
+        public int LineCount { get; set; }
+        public decimal NetKg { get; set; }
+        public decimal? TotalKg { get; set; }
+        public string? ShipToParty { get; set; }
+        public string? ShipToPartyName { get; set; }
+    }
+
+    public sealed class ChatbotTroughWeightRow
+    {
+        public int Id { get; set; }
+        public int? TroughType { get; set; }
+        public decimal? WeightKg { get; set; }
+        public DateTime? CreatedDate { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+    }
+
+    public sealed class ChatbotMultiWeightRow
+    {
+        public long Id { get; set; }
+        public byte WeightKind { get; set; }
+        public int LineNo { get; set; }
+        public decimal NetWeightKg { get; set; }
+        public DateTime? CreatedDate { get; set; }
+        public DateTime? UpdatedDate { get; set; }
     }
 }

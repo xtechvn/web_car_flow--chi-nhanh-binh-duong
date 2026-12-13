@@ -64,5 +64,16 @@ namespace WEB.CMS.Chatbot.Data
             DateTime businessDate,
             int top,
             CancellationToken ct = default);
+
+        Task<IReadOnlyList<ChatbotVehicleObdNetRow>> GetVehicleObdNetBatchAsync(
+            IReadOnlyList<int> vehicleInspectionIds,
+            CancellationToken ct = default);
+
+        Task<(
+            ChatbotVehicleWeightHeaderRow? Header,
+            IReadOnlyList<ChatbotObdDeliveryWeightRow> Deliveries,
+            IReadOnlyList<ChatbotTroughWeightRow> Troughs,
+            IReadOnlyList<ChatbotMultiWeightRow> MultiWeights
+        )> GetVehicleWeightsAsync(int vehicleInspectionId, CancellationToken ct = default);
     }
 }

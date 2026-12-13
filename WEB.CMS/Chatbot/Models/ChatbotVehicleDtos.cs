@@ -41,6 +41,9 @@ namespace WEB.CMS.Chatbot.Models
         /// <summary>Giai đoạn hiện tại ước lượng: registered|factory|processing|call_scale|weighed_in|trough|weighed_out|unknown</summary>
         public string FlowStage { get; set; } = "unknown";
         public string FlowStageLabel { get; set; } = "Không xác định";
+
+        /// <summary>Σ OBD NetWeight (kg) — Delivery+LoadingDate+latest Version (SP_Chatbot_VehicleObdNetBatch).</summary>
+        public decimal? NetWeightKg { get; set; }
     }
 
     public class ChatbotVehicleDetailDto : ChatbotVehicleSummaryDto
@@ -70,7 +73,55 @@ namespace WEB.CMS.Chatbot.Models
         /// <summary>Duyệt cân: OK | Thiếu hàng | PM REVIEWED (công thức CartoFactoryModel).</summary>
         public string? WeightApproveStatus { get; set; }
         public decimal? CheckLoadWeight { get; set; }
+        /// <summary>Σ OBD net (kg) — same as NetWeightKg; kept for prior tool schemas.</summary>
         public decimal? ObdNetWeightTotal { get; set; }
+    }
+
+    /// <summary>GET vehicles/{id}/weights — full weigh / OBD / trough / multi-weight snapshot.</summary>
+    public sealed class ChatbotVehicleWeightsDto
+    {
+        public int VehicleInspectionId { get; set; }
+        public string? VehicleNumber { get; set; }
+        public decimal WeighInKg { get; set; }
+        public decimal WeighOutKg { get; set; }
+        public decimal TroughWeightKg { get; set; }
+        public decimal NetRepeatKg { get; set; }
+        public decimal NetTruckKg { get; set; }
+        public decimal NetWeightKg { get; set; }
+        public decimal? ObdTotalKg { get; set; }
+        public decimal? TheoreticalTareKg { get; set; }
+        public decimal? ActualTareKg { get; set; }
+        public decimal? TareDiffKg { get; set; }
+        public decimal? AllowedDiffKg { get; set; }
+        public decimal InspectionMaxLoadKg { get; set; }
+        public decimal CheckLoadKg { get; set; }
+        public string? WeightApproveStatus { get; set; }
+        public List<ChatbotObdDeliveryWeightDto> Deliveries { get; set; } = new();
+        public List<ChatbotTroughWeightDto> Troughs { get; set; } = new();
+        public List<ChatbotMultiWeightLineDto> MultiWeights { get; set; } = new();
+    }
+
+    public sealed class ChatbotObdDeliveryWeightDto
+    {
+        public long Delivery { get; set; }
+        public DateTime? LoadingDate { get; set; }
+        public int? Version { get; set; }
+        public int LineCount { get; set; }
+        public decimal NetKg { get; set; }
+        public decimal? TotalKg { get; set; }
+        public string? ShipToParty { get; set; }
+        public string? ShipToPartyName { get; set; }
+    }
+
+    public sealed class ChatbotMultiWeightLineDto
+    {
+        public long Id { get; set; }
+        /// <summary>1=out, 2=repeat, 3=truck</summary>
+        public byte WeightKind { get; set; }
+        public int LineNo { get; set; }
+        public decimal NetWeightKg { get; set; }
+        public DateTime? CreatedDate { get; set; }
+        public DateTime? UpdatedDate { get; set; }
     }
 
     public class ChatbotTroughWeightDto

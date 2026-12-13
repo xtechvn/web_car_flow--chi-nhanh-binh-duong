@@ -206,7 +206,8 @@ namespace WEB.CMS.Chatbot.Services
                 CurrentStageLabelVi = ChatbotFlowStage.LabelVi(stage),
                 ListKind = listKind,
                 ListKindLabelVi = ChatbotFlowStage.ListKindLabelVi(listKind),
-                VehicleNumber = row.VehicleNumber
+                VehicleNumber = row.VehicleNumber,
+                PhoneNumber = row.PhoneNumber
             });
         }
 

@@ -153,4 +153,54 @@ public sealed class FakeChatbotReadRepository : IChatbotReadRepository
     public Task<(ChatbotObdDailySummaryRow Summary, IReadOnlyList<ChatbotObdShipToRow> ByShipTo)> GetObdDailyAsync(
         DateTime businessDate, int top, CancellationToken ct = default) =>
         Task.FromResult((ObdSummary, (IReadOnlyList<ChatbotObdShipToRow>)ObdByShipTo));
+
+    public Dictionary<int, decimal> ObdNetByVehicleId { get; set; } = new();
+    public ChatbotVehicleWeightHeaderRow? WeightHeader { get; set; }
+    public List<ChatbotObdDeliveryWeightRow> WeightDeliveries { get; set; } = new();
+    public List<ChatbotTroughWeightRow> WeightTroughs { get; set; } = new();
+    public List<ChatbotMultiWeightRow> WeightMulti { get; set; } = new();
+
+    public Task<IReadOnlyList<ChatbotVehicleObdNetRow>> GetVehicleObdNetBatchAsync(
+        IReadOnlyList<int> vehicleInspectionIds, CancellationToken ct = default)
+    {
+        var list = vehicleInspectionIds
+            .Select(id => new ChatbotVehicleObdNetRow
+            {
+                VehicleInspectionId = id,
+                NetWeightKg = ObdNetByVehicleId.TryGetValue(id, out var n) ? n : 0m
+            })
+            .ToList();
+        return Task.FromResult((IReadOnlyList<ChatbotVehicleObdNetRow>)list);
+    }
+
+    public Task<(
+        ChatbotVehicleWeightHeaderRow? Header,
+        IReadOnlyList<ChatbotObdDeliveryWeightRow> Deliveries,
+        IReadOnlyList<ChatbotTroughWeightRow> Troughs,
+        IReadOnlyList<ChatbotMultiWeightRow> MultiWeights
+    )> GetVehicleWeightsAsync(int vehicleInspectionId, CancellationToken ct = default)
+    {
+        if (WeightHeader != null && WeightHeader.VehicleInspectionId == vehicleInspectionId)
+            return Task.FromResult<(ChatbotVehicleWeightHeaderRow?, IReadOnlyList<ChatbotObdDeliveryWeightRow>, IReadOnlyList<ChatbotTroughWeightRow>, IReadOnlyList<ChatbotMultiWeightRow>)>(
+                (WeightHeader, WeightDeliveries, WeightTroughs, WeightMulti));
+
+        if (ObdNetByVehicleId.TryGetValue(vehicleInspectionId, out var net))
+        {
+            return Task.FromResult<(ChatbotVehicleWeightHeaderRow?, IReadOnlyList<ChatbotObdDeliveryWeightRow>, IReadOnlyList<ChatbotTroughWeightRow>, IReadOnlyList<ChatbotMultiWeightRow>)>((
+                new ChatbotVehicleWeightHeaderRow
+                {
+                    VehicleInspectionId = vehicleInspectionId,
+                    NetWeightKg = net
+                },
+                Array.Empty<ChatbotObdDeliveryWeightRow>(),
+                Array.Empty<ChatbotTroughWeightRow>(),
+                Array.Empty<ChatbotMultiWeightRow>()));
+        }
+
+        return Task.FromResult<(ChatbotVehicleWeightHeaderRow?, IReadOnlyList<ChatbotObdDeliveryWeightRow>, IReadOnlyList<ChatbotTroughWeightRow>, IReadOnlyList<ChatbotMultiWeightRow>)>((
+            null,
+            Array.Empty<ChatbotObdDeliveryWeightRow>(),
+            Array.Empty<ChatbotTroughWeightRow>(),
+            Array.Empty<ChatbotMultiWeightRow>()));
+    }
 }

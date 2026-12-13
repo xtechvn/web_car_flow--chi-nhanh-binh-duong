@@ -1,6 +1,7 @@
 using Entities.Models;
 using Entities.ViewModels.Car;
 using Utilities.Contants;
+using WEB.CMS.Chatbot.Data;
 using WEB.CMS.Chatbot.Models;
 
 namespace WEB.CMS.Chatbot.Services
@@ -156,8 +157,39 @@ namespace WEB.CMS.Chatbot.Services
             dto.WeightApproveStatus = m.WeightApproveStatus;
             dto.CheckLoadWeight = m.CheckLoadWeight;
             dto.ObdNetWeightTotal = m.ObdNetWeightTotal;
+            dto.NetWeightKg = m.ObdNetWeightTotal;
 
             return dto;
+        }
+
+        /// <summary>Overwrite OBD list/totals from chatbot SP (Delivery+LoadingDate+Version).</summary>
+        public static void ApplyChatbotObdWeights(
+            ChatbotVehicleDetailDto dto,
+            ChatbotVehicleWeightHeaderRow? header,
+            IReadOnlyList<ChatbotObdDeliveryWeightRow>? deliveries)
+        {
+            if (header == null) return;
+            dto.NetWeightKg = header.NetWeightKg;
+            dto.ObdNetWeightTotal = header.NetWeightKg;
+            dto.VehicleWeightIn = header.WeighInKg;
+            dto.VehicleWeightOut = header.WeighOutKg;
+            dto.VehicleTroughWeight = header.TroughWeightKg;
+            dto.NetWeightRepeat = header.NetRepeatKg;
+            dto.NetWeightTruck = header.NetTruckKg;
+            dto.VehicleWeightMax = header.InspectionMaxLoadKg;
+            dto.CheckLoadWeight = header.CheckLoadKg;
+            dto.WeightApproveStatus = header.WeightApproveStatus;
+
+            if (deliveries == null || deliveries.Count == 0) return;
+            dto.ObdList = deliveries.Select(d => new ChatbotObdDto
+            {
+                Id = d.Delivery,
+                Delivery = d.Delivery.ToString(),
+                ShipToParty = d.ShipToParty,
+                ShipToPartyName = d.ShipToPartyName,
+                NetWeight = d.NetKg,
+                TotalWeight = d.TotalKg
+            }).ToList();
         }
 
         public static VehicleInspectionUpdateModel ToUpdateModel(CartoFactoryModel detail, int updatedBy = 0)

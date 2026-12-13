@@ -45,7 +45,7 @@ namespace WEB.CMS.Chatbot.Models
             new() { MatchStatus = StatusNotFound };
     }
 
-    /// <summary>GET driver/my-vehicle — không lộ SĐT đầy đủ / cân / KH khác.</summary>
+    /// <summary>GET driver/my-vehicle — demo Admin: any plate/phone4; full PhoneNumber returned.</summary>
     public sealed class ChatbotDriverMyVehicleDto
     {
         public int QueueNumber { get; set; }
@@ -58,6 +58,8 @@ namespace WEB.CMS.Chatbot.Models
         public string ListKind { get; set; } = "at_factory";
         public string ListKindLabelVi { get; set; } = "Danh sách xe đến nhà máy";
         public string? VehicleNumber { get; set; }
+        /// <summary>Full registered phone (demo open mode).</summary>
+        public string? PhoneNumber { get; set; }
     }
 
     public sealed class ChatbotDriverQueuePositionDto

@@ -12,5 +12,7 @@ namespace WEB.CMS.Chatbot.Data
         public const string WeighingExceptions = "SP_Chatbot_WeighingExceptions";
         public const string InspectionsExpiring = "SP_Chatbot_InspectionsExpiring";
         public const string ObdDaily = "SP_Chatbot_ObdDaily";
+        public const string VehicleWeights = "SP_Chatbot_VehicleWeights";
+        public const string VehicleObdNetBatch = "SP_Chatbot_VehicleObdNetBatch";
     }
 }

@@ -7,7 +7,7 @@ HTTP API cho chatbot LangGraph / MCP tools — **read-only Q&A** luồng xe Carg
 **OpenAPI JSON:** `/swagger/chatbot/swagger.json`  
 **SQL scripts:** `Database/Chatbot/` (deploy trên DB copy trước)
 
-> Response envelope thống nhất. Driver endpoints **không** trả SĐT đầy đủ, danh sách KH/xe khác, hay số cân.
+> Response envelope thống nhất. **Demo Admin (open driver):** `driver/my-vehicle` trả **SĐT đầy đủ** (`phoneNumber`); lookup vẫn plate và/hoặc phoneLast4 (any vehicle). Ambiguous vẫn chỉ trả `maskedPlates`.
 
 ---
 
@@ -78,7 +78,7 @@ Khớp CMS boards + FE `RegistrationScheduleService`:
 | both | Must match plate **and** phone (previous behaviour) |
 | neither | **400** `VALIDATION_ERROR` — `"Cần biển số (plate) hoặc 4 số cuối SĐT (phoneLast4)"` |
 
-Owner accepted privacy trade-off: knowing a plate alone can reveal that truck’s status. Full phone numbers are **never** returned.
+**Demo open mode (owner):** plate-only or phoneLast4-only lookups are allowed for Admin testing; `driver/my-vehicle` returns full `phoneNumber`. Ambiguous phone matches still mask plates only.
 
 **Ambiguous (phone-only, multiple plates)** — HTTP **409**, envelope:
 
@@ -131,7 +131,8 @@ X-Api-Key: <driver-or-read-key>
     "currentStageLabelVi": "B1 — Đến nhà máy / bảo vệ",
     "listKind": "at_factory",
     "listKindLabelVi": "Danh sách xe đến nhà máy",
-    "vehicleNumber": "61C12345"
+    "vehicleNumber": "61C12345",
+    "phoneNumber": "0901234567"
   }
 }
 ```
@@ -331,16 +332,33 @@ Công thức duyệt cân khớp `CartoFactoryModel.WeightApproveStatus`.
 
 | Method | Route | Notes |
 |---|---|---|
-| GET | `/vehicles` | Search/list |
-| GET | `/vehicles/{id}` | Detail — **enriched** with `obdList`, `weightApproveStatus`, `checkLoadWeight` |
-| GET | `/vehicles/by-plate/{plate}` | Page hydrated with detail (OBD + duyệt cân) |
-| GET | `/vehicles/stage/{stage}` | Board alias |
+| GET | `/vehicles` | Search/list — each item includes `netWeightKg` (batched `SP_Chatbot_VehicleObdNetBatch`) |
+| GET | `/vehicles/{id}` | Detail — OBD net + `obdList` from `SP_Chatbot_VehicleWeights` (not CMS AttachObdList) |
+| GET | `/vehicles/{id}/weights` | Full weigh snapshot: header (kg) + deliveries + troughs + multi-weight |
+| GET | `/vehicles/by-plate/{plate}` | Page of **detail** DTOs (incl. `netWeightKg` / OBD) |
+| GET | `/vehicles/stage/{stage}` | Board alias (+ `netWeightKg`) |
 | GET | `/vehicles/{id}/trough-weights` | TroughWeight history |
 | GET | `/stats/summary` | Day totals + stage counts |
 | GET | `/stats/counts-by-stage` | Board counts |
 | GET | `/lookups`, `/lookups/{type}` | AllCode whitelist |
 
 Stages: `registered|factory|processing|call_scale|weighed_in|trough|weighed_out|all`
+
+### OBD net weight (correct logic)
+
+**Wrong (old CMS / linked ObdId only):** sum NetWeight of the single ObdConfig row pointed by `VehicleInspectionObd.ObdId`.
+
+**Correct (chatbot SPs):** for each `Delivery` linked to the trip, take that delivery’s `LoadingDate` (from the linked ObdConfig row), take **latest `Version`** on that date, then **SUM all ObdConfig lines** for `Delivery + LoadingDate + Version`.
+
+| Trip Id | Expected `netWeightKg` | Notes |
+|---|---|---|
+| 8681 | **5375** | delivery 83748949 v3: 625+4000+750 |
+| 8570 | **20875** | 83729389 15500 + 83733709 5375 (v13) |
+| 8690 | **57702** | 23001+15696+19005 |
+
+SQL: `Database/Chatbot/12_sp_chatbot_vehicle_weights.sql` — `SP_Chatbot_VehicleWeights`, `SP_Chatbot_VehicleObdNetBatch`. Manual: `Database/Chatbot/tests/12_vehicle_weights_golden.sql`.
+
+Cache: `ChatbotApi:Cache:KeyPrefix` default **`chatbot:binh_duong:v2`** so old cached zeros are not served.
 
 ---
 
@@ -383,9 +401,10 @@ Kept in code; require `ChatbotApi:WritesEnabled=true` **and** scope `write`.
 | `weighing_exceptions` | GET `/weighing/exceptions` | read | `SP_Chatbot_WeighingExceptions` |
 | `inspections_expiring` | GET `/inspections/expiring` | read | `SP_Chatbot_InspectionsExpiring` |
 | `obd_daily` | GET `/obd/daily` | read | `SP_Chatbot_ObdDaily` |
-| `list_vehicles` | GET `/vehicles` | read | board / synthetic SPs |
-| `get_vehicle` | GET `/vehicles/{id}` | read | detail SP |
-| `get_vehicle_by_plate` | GET `/vehicles/by-plate/{plate}` | read | boards + detail |
+| `list_vehicles` | GET `/vehicles` | read | boards + `SP_Chatbot_VehicleObdNetBatch` |
+| `get_vehicle` | GET `/vehicles/{id}` | read | detail + `SP_Chatbot_VehicleWeights` |
+| `get_vehicle_weights` | GET `/vehicles/{id}/weights` | read | `SP_Chatbot_VehicleWeights` |
+| `get_vehicle_by_plate` | GET `/vehicles/by-plate/{plate}` | read | boards + detail + weights |
 | `get_stats_summary` | GET `/stats/summary` | read | `SP_CountTotalVehicleInspectionSynthetic` |
 | `get_lookup` | GET `/lookups/{type}` | read | AllCode |
 
@@ -396,11 +415,13 @@ Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`
 ## 9. Deploy SQL
 
 1. Restore / use a **copy** of `Cargill_BinhDuong_v2`
-2. Run scripts **00–10** in order — see `Database/Chatbot/README.md`
+2. Run scripts **00–13** in order — see `Database/Chatbot/README.md` (already deployed? run **11→12→13**)
 3. Create login outside repo; map to role `chatbot_reader` (EXECUTE only)
 4. Point CMS connection (secret store) at the DB after validation
 5. Set `ChatbotApi:Keys` with `driver` and `read` keys; keep `WritesEnabled=false`
-6. **Do not** run `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` unless the owner approves (existing tables)
+6. Set `ChatbotApi:Cache:KeyPrefix` to `chatbot:binh_duong:v2` (or leave default)
+7. **Do not** run `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` unless the owner approves (existing tables)
+8. **Do not** alter `SP_GetVehicleInspectionObdByVehicleIds` or other non-chatbot objects
 
 **Do not** commit real connection strings or API keys.
 
@@ -415,7 +436,7 @@ Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`
 | Rule | Detail |
 |---|---|
 | Client | Reuses CMS `RedisConn` + existing Redis config in appsettings (`Redis` / `db_common`). **No new secrets.** |
-| Keys | `chatbot:binh_duong:{gen}:{endpoint}:{paramHash}` — plate+phone are **hashed** (SHA-256 truncated); never raw PII in keys |
+| Keys | `{KeyPrefix}:{gen}:{endpoint}:{paramHash}` — default prefix **`chatbot:binh_duong:v2`** (bump invalidates old zeros); plate+phone **hashed**; never raw PII in keys |
 | Fail-open | Redis down / slow (~`RedisTimeoutMs` 50 ms) → fall through to SQL; **never** fail the request |
 | Invalidation | **TTL-only** (no hooks into `UpdateStatus` / registration import / SignalR). Staleness ≤ TTL below |
 | SQL timeout | `ChatbotApi:Cache:SqlCommandTimeoutSeconds` (default 2 s) on chatbot SP commands |

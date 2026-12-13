@@ -3,6 +3,7 @@ using Entities.ViewModels.Car;
 using Microsoft.Extensions.Options;
 using Repositories.IRepositories;
 using WEB.CMS.Chatbot.Cache;
+using WEB.CMS.Chatbot.Data;
 using WEB.CMS.Chatbot.Models;
 
 namespace WEB.CMS.Chatbot.Services
@@ -11,17 +12,20 @@ namespace WEB.CMS.Chatbot.Services
     {
         private readonly IVehicleInspectionRepository _vehicles;
         private readonly IAllCodeRepository _allCode;
+        private readonly IChatbotReadRepository _chatbotRead;
         private readonly ChatbotApiOptions _options;
         private readonly ChatbotCacheHelper _cache;
 
         public ChatbotVehicleQueryService(
             IVehicleInspectionRepository vehicles,
             IAllCodeRepository allCode,
+            IChatbotReadRepository chatbotRead,
             IOptions<ChatbotApiOptions> options,
             ChatbotCacheHelper cache)
         {
             _vehicles = vehicles;
             _allCode = allCode;
+            _chatbotRead = chatbotRead;
             _options = options.Value ?? new ChatbotApiOptions();
             _cache = cache;
         }
@@ -29,12 +33,17 @@ namespace WEB.CMS.Chatbot.Services
         public Task<ChatbotPagedResult<ChatbotVehicleSummaryDto>> SearchAsync(ChatbotVehicleSearchRequest request)
         {
             var paramHash = ChatbotCacheKeys.HashParams(
-                request.Stage, request.Plate, request.Phone,
+                "v2", request.Stage, request.Plate, request.Phone,
                 request.LoadType?.ToString(), request.VehicleStatus?.ToString(),
                 request.Date?.ToString("o"), request.FromDate?.ToString("o"), request.ToDate?.ToString("o"),
                 request.Page.ToString(), request.PageSize.ToString());
             var ttl = TimeSpan.FromSeconds(_cache.Options.TtlVehiclesSeconds);
-            return _cache.GetOrLoadAsync("vehicles/search", paramHash, ttl, _ => SearchCoreAsync(request));
+            return _cache.GetOrLoadAsync("vehicles/search", paramHash, ttl, async _ =>
+            {
+                var page = await SearchCoreAsync(request);
+                await EnrichNetWeightKgAsync(page.Items);
+                return page;
+            });
         }
 
         public Task<ChatbotVehicleDetailDto?> GetByIdAsync(int id)
@@ -43,24 +52,18 @@ namespace WEB.CMS.Chatbot.Services
             var ttl = TimeSpan.FromSeconds(_cache.Options.TtlVehiclesSeconds);
             return _cache.GetOrLoadAsync(
                 "vehicles/by-id",
-                id.ToString(),
+                "v2:" + id,
                 ttl,
-                async _ =>
-                {
-                    var detail = await _vehicles.GetDetailtVehicleInspection(id);
-                    if (detail == null) return null;
-                    var trough = await _vehicles.GetListTroughWeightByVehicleInspectionId(id);
-                    return ChatbotVehicleMapper.ToDetail(detail, trough);
-                });
+                _ => GetByIdUncachedAsync(id));
         }
 
-        public Task<ChatbotPagedResult<ChatbotVehicleSummaryDto>> GetByPlateAsync(string plate, int page, int pageSize)
+        public Task<ChatbotPagedResult<ChatbotVehicleDetailDto>> GetByPlateAsync(string plate, int page, int pageSize)
         {
             var kw = ChatbotVehicleMapper.NormalizePlate(plate);
             var ttl = TimeSpan.FromSeconds(_cache.Options.TtlVehiclesSeconds);
             return _cache.GetOrLoadAsync(
                 "vehicles/by-plate",
-                ChatbotCacheKeys.HashParams(kw, page.ToString(), pageSize.ToString()),
+                ChatbotCacheKeys.HashParams("v2", kw, page.ToString(), pageSize.ToString()),
                 ttl,
                 async _ =>
                 {
@@ -85,19 +88,81 @@ namespace WEB.CMS.Chatbot.Services
                             ToDate = DateTime.Today
                         });
 
-                    var enriched = new List<ChatbotVehicleSummaryDto>();
+                    var enriched = new List<ChatbotVehicleDetailDto>();
                     foreach (var item in pageResult.Items)
                     {
                         var detail = await GetByIdUncachedAsync(item.Id);
-                        enriched.Add(detail ?? item);
+                        if (detail != null) enriched.Add(detail);
                     }
 
-                    return new ChatbotPagedResult<ChatbotVehicleSummaryDto>
+                    return new ChatbotPagedResult<ChatbotVehicleDetailDto>
                     {
                         Items = enriched,
                         Page = pageResult.Page,
                         PageSize = pageResult.PageSize,
                         TotalCount = pageResult.TotalCount
+                    };
+                });
+        }
+
+        public Task<ChatbotVehicleWeightsDto?> GetWeightsAsync(int id)
+        {
+            if (id <= 0) return Task.FromResult<ChatbotVehicleWeightsDto?>(null);
+            var ttl = TimeSpan.FromSeconds(_cache.Options.TtlVehiclesSeconds);
+            return _cache.GetOrLoadAsync(
+                "vehicles/weights",
+                "v2:" + id,
+                ttl,
+                async _ =>
+                {
+                    var (header, deliveries, troughs, multi) =
+                        await _chatbotRead.GetVehicleWeightsAsync(id);
+                    if (header == null) return null;
+                    return new ChatbotVehicleWeightsDto
+                    {
+                        VehicleInspectionId = header.VehicleInspectionId,
+                        VehicleNumber = header.VehicleNumber,
+                        WeighInKg = header.WeighInKg,
+                        WeighOutKg = header.WeighOutKg,
+                        TroughWeightKg = header.TroughWeightKg,
+                        NetRepeatKg = header.NetRepeatKg,
+                        NetTruckKg = header.NetTruckKg,
+                        NetWeightKg = header.NetWeightKg,
+                        ObdTotalKg = header.ObdTotalKg,
+                        TheoreticalTareKg = header.TheoreticalTareKg,
+                        ActualTareKg = header.ActualTareKg,
+                        TareDiffKg = header.TareDiffKg,
+                        AllowedDiffKg = header.AllowedDiffKg,
+                        InspectionMaxLoadKg = header.InspectionMaxLoadKg,
+                        CheckLoadKg = header.CheckLoadKg,
+                        WeightApproveStatus = header.WeightApproveStatus,
+                        Deliveries = deliveries.Select(d => new ChatbotObdDeliveryWeightDto
+                        {
+                            Delivery = d.Delivery,
+                            LoadingDate = d.LoadingDate,
+                            Version = d.Version,
+                            LineCount = d.LineCount,
+                            NetKg = d.NetKg,
+                            TotalKg = d.TotalKg,
+                            ShipToParty = d.ShipToParty,
+                            ShipToPartyName = d.ShipToPartyName
+                        }).ToList(),
+                        Troughs = troughs.Select(t => new ChatbotTroughWeightDto
+                        {
+                            Id = t.Id,
+                            TroughType = t.TroughType,
+                            Weight = t.WeightKg,
+                            CreatedDate = t.CreatedDate
+                        }).ToList(),
+                        MultiWeights = multi.Select(m => new ChatbotMultiWeightLineDto
+                        {
+                            Id = m.Id,
+                            WeightKind = m.WeightKind,
+                            LineNo = m.LineNo,
+                            NetWeightKg = m.NetWeightKg,
+                            CreatedDate = m.CreatedDate,
+                            UpdatedDate = m.UpdatedDate
+                        }).ToList()
                     };
                 });
         }
@@ -255,13 +320,30 @@ namespace WEB.CMS.Chatbot.Services
             return ChatbotVehicleMapper.Paginate(ordered, request.Page, request.PageSize, _options.MaxPageSize);
         }
 
+        private async Task EnrichNetWeightKgAsync(IReadOnlyList<ChatbotVehicleSummaryDto> items)
+        {
+            if (items == null || items.Count == 0) return;
+            var ids = items.Select(i => i.Id).Where(id => id > 0).Distinct().ToList();
+            if (ids.Count == 0) return;
+            var rows = await _chatbotRead.GetVehicleObdNetBatchAsync(ids);
+            var map = rows.ToDictionary(r => r.VehicleInspectionId, r => r.NetWeightKg);
+            foreach (var item in items)
+            {
+                if (map.TryGetValue(item.Id, out var net))
+                    item.NetWeightKg = net;
+            }
+        }
+
         private async Task<ChatbotVehicleDetailDto?> GetByIdUncachedAsync(int id)
         {
             if (id <= 0) return null;
             var detail = await _vehicles.GetDetailtVehicleInspection(id);
             if (detail == null) return null;
             var trough = await _vehicles.GetListTroughWeightByVehicleInspectionId(id);
-            return ChatbotVehicleMapper.ToDetail(detail, trough);
+            var dto = ChatbotVehicleMapper.ToDetail(detail, trough);
+            var (header, deliveries, _, _) = await _chatbotRead.GetVehicleWeightsAsync(id);
+            ChatbotVehicleMapper.ApplyChatbotObdWeights(dto, header, deliveries);
+            return dto;
         }
 
         private async Task<List<CartoFactoryModel>?> LoadByStageAsync(string stage, ChatbotVehicleSearchRequest request)
