@@ -4,6 +4,14 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Fix `SP_Chatbot_ObdDaily`: ObdConfig PK is `ObdId`
+
+**Mục đích:** Script `09_sp_chatbot_obd_daily.sql` dùng `O.Id` → lỗi Msg 207 trên DB thật (cột là `ObdId`).  
+**Sửa:** CTE dùng `O.ObdId`; thêm unit test chặn tham chiếu cột ObdConfig không có trong schema/entity.  
+**10_role** không đổi. Deploy lại chỉ cần chạy `09` (và test) trên DB đã chạy 00–08.
+
+---
+
 ## 2026-12-13 – Chatbot read-only Q&A (scopes + driver/ops endpoints)
 
 **Mục đích:** Chatbot chỉ Q&A đọc. Write tắt mặc định; thêm scope `driver`/`read`/`write`; endpoint tài xế + board nội bộ; SP trong `Database/Chatbot/`.
