@@ -4,6 +4,20 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Chatbot / MCP HTTP API (`/api/chatbot`)
+
+**Mục đích:** API riêng cho chatbot LangGraph (MCP tools) đọc/ghi luồng xe; không đổi hành vi controller CMS hiện có.
+
+**Auth:** Header `X-Api-Key` (`ChatbotApi:Keys` trong appsettings) — tách quyền `read` / `write`.  
+**Swagger:** `/swagger/chatbot`  
+**Contract:** `docs/chatbot-api.md`  
+**Config mẫu:** `WEB.CMS/appsettings.Chatbot.example.json` (merge vào `appsettings.json` trên server).
+
+**Endpoint chính:** `GET/POST/PATCH /api/chatbot/vehicles*`, `GET /api/chatbot/stats/*`, `GET /api/chatbot/lookups*`.  
+Write đi qua `RegistrationImportService` + cùng rule `UpdateStatus` type 1/2/3/7/8/9; audit qua ILogger + Telegram.
+
+---
+
 ## 2026-10-29 – Listing đăng kiểm: dòng mới lên đầu, highlight, phân trang
 
 - Import/thêm mới/sửa: biển vừa thao tác lên đầu trang 1, nền xanh nhạt + tag `Mới`
