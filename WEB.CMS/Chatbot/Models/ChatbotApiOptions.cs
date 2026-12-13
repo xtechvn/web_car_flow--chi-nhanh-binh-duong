@@ -1,3 +1,5 @@
+using WEB.CMS.Chatbot.Cache;
+
 namespace WEB.CMS.Chatbot.Models
 {
     /// <summary>
@@ -25,6 +27,9 @@ namespace WEB.CMS.Chatbot.Models
 
         /// <summary>Khóa biển số trùng (phút) — rule đăng ký FE.</summary>
         public int SamePlateLockMinutes { get; set; } = 15;
+
+        /// <summary>Redis cache-aside + latency budget (p95 ≤ 300 ms).</summary>
+        public ChatbotCacheOptions Cache { get; set; } = new();
 
         /// <summary>Danh sách key được phép gọi API.</summary>
         public List<ChatbotApiKeyEntry> Keys { get; set; } = new();

@@ -39,6 +39,7 @@ HTTP API cho chatbot LangGraph / MCP tools — **read-only Q&A** luồng xe Carg
 | `CounterResetOffsetMinutes` | Offset STT vs TIME_RESET | `5` |
 | `SamePlateLockMinutes` | Khóa biển trùng | `15` |
 | `Keys[].Permissions` | `driver` / `read` / `write` | — |
+| `Cache.*` | Redis cache-aside + latency budget | xem mục 10 |
 
 ### Envelope
 
@@ -48,7 +49,8 @@ HTTP API cho chatbot LangGraph / MCP tools — **read-only Q&A** luồng xe Carg
 
 ### Structured logging
 
-Mỗi call log: `key`, `endpoint`, `latencyMs`, `rowCount`, `success`, `code` — **không** log PII (biển/SĐT).
+Mỗi call log: `key`, `endpoint`, `latencyMs`, `rowCount`, `success`, `code` — **không** log PII (biển/SĐT).  
+Latency middleware thêm `ChatbotLatency*` (total / cache hit|miss / sql ms) và header `Server-Timing`.
 
 ---
 
@@ -358,9 +360,70 @@ Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`
 ## 9. Deploy SQL
 
 1. Restore / use a **copy** of `Cargill_BinhDuong_v2`
-2. Run scripts in order — see `Database/Chatbot/README.md`
+2. Run scripts **00–10** in order — see `Database/Chatbot/README.md`
 3. Create login outside repo; map to role `chatbot_reader` (EXECUTE only)
 4. Point CMS connection (secret store) at the DB after validation
 5. Set `ChatbotApi:Keys` with `driver` and `read` keys; keep `WritesEnabled=false`
+6. **Do not** run `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` unless the owner approves (existing tables)
 
 **Do not** commit real connection strings or API keys.
+
+---
+
+## 10. Latency budget, Redis cache, staleness
+
+**Target:** every `/api/chatbot` **read** responds within **300 ms** server-side (**p95 ≤ 300 ms**).
+
+### Cache design (cache-aside)
+
+| Rule | Detail |
+|---|---|
+| Client | Reuses CMS `RedisConn` + existing Redis config in appsettings (`Redis` / `db_common`). **No new secrets.** |
+| Keys | `chatbot:binh_duong:{gen}:{endpoint}:{paramHash}` — plate+phone are **hashed** (SHA-256 truncated); never raw PII in keys |
+| Fail-open | Redis down / slow (~`RedisTimeoutMs` 50 ms) → fall through to SQL; **never** fail the request |
+| Invalidation | **TTL-only** (no hooks into `UpdateStatus` / registration import / SignalR). Staleness ≤ TTL below |
+| SQL timeout | `ChatbotApi:Cache:SqlCommandTimeoutSeconds` (default 2 s) on chatbot SP commands |
+
+### TTL & staleness by endpoint
+
+| Endpoint | TTL (default) | Max staleness | Notes |
+|---|---|---|---|
+| `driver/my-vehicle`, `queue-position`, `call-status`, `inspection` | 5 s | ~5 s | Live driver answers |
+| `troughs/board` | 5 s | ~5 s | Occupancy board |
+| `vehicles*`, `stats/*` | 10–20 s | ~20 s | Boards / day totals |
+| `weighing/exceptions` | 15 s | ~15 s | Ops exceptions |
+| `obd/daily`, `inspections/expiring` | 30 s | ~30 s | Daily / near-term lists |
+| `info/registration-rules` | 120 s | ~2 min | Config-like |
+| `lookups*` | 300 s | ~5 min | AllCode whitelist |
+
+Adjust via `ChatbotApi:Cache:Ttl*Seconds` in appsettings (see `appsettings.Chatbot.example.json`).
+
+### Observability
+
+- Middleware on `/api/chatbot` only: logs `totalMs`, `cache` (hit/miss/error/bypass), `cacheMs`, `sqlMs`
+- Response header: `Server-Timing: total;dur=…, cache;dur=…;desc="hit|miss", sql;dur=…`
+- Warning log when `totalMs > LatencyBudgetMs` (300)
+
+### Benchmark
+
+Owner can run against local CMS:
+
+```powershell
+.\Scripts\chatbot_latency_benchmark.ps1 -BaseUrl https://localhost:64005 -ApiKey <read-key> -Iterations 30
+```
+
+Reports p50 / p95 / max per endpoint (flag when p95 > 300).
+
+### Optional indexes (owner approval)
+
+File: `Database/Chatbot/PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` — **not** in 00–10. Proposed indexes:
+
+| Table | Columns | Benefit |
+|---|---|---|
+| `VehicleInspection` | `(RegisterDateOnline, Id)` INCLUDE status/plate/phone… | Business-date window for driver/queue SPs |
+| `VehicleInspection` | `(TroughType, RegisterDateOnline)` INCLUDE trough fields | Trough board |
+| `ObdConfig` | `(LoadingDate)` INCLUDE `ObdId`, weights, ship-to | OBD daily aggregates |
+
+### Deferred (needs owner approval — not in this PR)
+
+Cache generation bump from CMS write paths (`CarController.UpdateStatus`, `RegistrationImportService`) would reduce TTL staleness but **changes existing non-chatbot code paths**. Prefer TTL-only unless owner approves additive fail-safe hooks later.

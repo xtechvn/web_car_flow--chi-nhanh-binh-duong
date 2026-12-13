@@ -4,6 +4,18 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Chatbot read latency: Redis cache-aside + p95 ≤ 300 ms
+
+**Mục đích:** Mọi GET `/api/chatbot` target p95 ≤ 300 ms server-side; cache-aside Redis (reuse `RedisConn` / appsettings hiện có); fail-open; TTL-only (không hook CMS write paths).
+
+**Mới:** `WEB.CMS/Chatbot/Cache/*`, `Middleware/ChatbotLatencyMiddleware`, `Scripts/chatbot_latency_benchmark.ps1`, tests cache hit/miss/fail-open.  
+**Config:** `ChatbotApi:Cache` (TTL per endpoint, RedisTimeoutMs=50, LatencyBudgetMs=300).  
+**SQL:** chỉ SP mới / timeout trên chatbot repo; `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` — **không** chạy trong 00–10.  
+**Docs:** `docs/chatbot-api.md` mục 10 (budget / TTL / staleness).  
+**Không đổi:** `CarController`, `RegistrationImportService`, SP/table CMS hiện có.
+
+---
+
 ## 2026-12-13 – Fix `SP_Chatbot_ObdDaily`: ObdConfig PK is `ObdId`
 
 **Mục đích:** Script `09_sp_chatbot_obd_daily.sql` dùng `O.Id` → lỗi Msg 207 trên DB thật (cột là `ObdId`).  

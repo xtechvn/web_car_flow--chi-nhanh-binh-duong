@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
+using WEB.CMS.Chatbot.Cache;
 using WEB.CMS.Chatbot.Data;
 using WEB.CMS.Chatbot.Models;
 using WEB.CMS.Chatbot.Services;
@@ -16,6 +18,13 @@ public class ChatbotOpsQueryServiceTests
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
+
+    private static ChatbotOpsQueryService Create(FakeChatbotReadRepository fake)
+    {
+        var opts = Options.Create(new ChatbotApiOptions());
+        var helper = new ChatbotCacheHelper(new MemoryChatbotCache(), opts, new HttpContextAccessor());
+        return new ChatbotOpsQueryService(fake, opts, helper);
+    }
 
     [Fact]
     public async Task TroughsBoard_fills_1_to_9()
@@ -36,7 +45,7 @@ public class ChatbotOpsQueryServiceTests
                 }
             }
         };
-        var svc = new ChatbotOpsQueryService(fake, Options.Create(new ChatbotApiOptions()));
+        var svc = Create(fake);
         var (data, rows) = await svc.GetTroughsBoardAsync();
         Assert.Equal(9, data.Troughs.Count);
         Assert.Equal(1, rows);
@@ -93,7 +102,7 @@ public class ChatbotOpsQueryServiceTests
                 }
             }
         };
-        var svc = new ChatbotOpsQueryService(fake, Options.Create(new ChatbotApiOptions()));
+        var svc = Create(fake);
 
         var (ex, _) = await svc.GetWeighingExceptionsAsync(new DateTime(2026, 12, 13));
         AssertJsonGolden("weighing_exceptions.json", ex);

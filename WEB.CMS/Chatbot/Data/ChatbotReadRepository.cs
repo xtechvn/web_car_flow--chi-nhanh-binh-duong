@@ -1,33 +1,36 @@
 using System.Data;
-using DAL.StoreProcedure;
 using Entities.ConfigModels;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
 using Utilities;
+using WEB.CMS.Chatbot.Models;
 using WEB.CMS.Chatbot.Services;
 
 namespace WEB.CMS.Chatbot.Data
 {
     /// <summary>
-    /// Gọi SP chatbot qua DbWorker (ADO). Không dùng dynamic SQL.
+    /// Gọi SP chatbot qua ADO với CommandTimeout. Không dùng dynamic SQL.
     /// Isolation: SP dùng WITH (NOLOCK) — xem Database/Chatbot/README.md.
     /// </summary>
     public sealed class ChatbotReadRepository : IChatbotReadRepository
     {
-        private readonly DbWorker _db;
         private readonly string _connectionString;
+        private readonly int _commandTimeoutSeconds;
 
-        public ChatbotReadRepository(IOptions<DataBaseConfig> dataBaseConfig)
+        public ChatbotReadRepository(
+            IOptions<DataBaseConfig> dataBaseConfig,
+            IOptions<ChatbotApiOptions> apiOptions)
         {
             _connectionString = dataBaseConfig.Value.SqlServer.ConnectionString;
-            _db = new DbWorker(_connectionString);
+            var timeout = apiOptions.Value?.Cache?.SqlCommandTimeoutSeconds ?? 2;
+            _commandTimeoutSeconds = timeout <= 0 ? 2 : timeout;
         }
 
         public Task<TimeSpan> GetTimeResetAsync(CancellationToken ct = default)
         {
             return Task.Run(() =>
             {
-                var dt = _db.GetDataTable(
+                var dt = ExecuteTable(
                     ChatbotProcedureNames.InfoRegistrationRules,
                     new[]
                     {
@@ -42,96 +45,48 @@ namespace WEB.CMS.Chatbot.Data
         }
 
         public Task<ChatbotDriverVehicleRow?> FindDriverVehicleAsync(
-            string normalizedPlate,
-            string phoneLast4,
-            DateTime cutoffToday,
-            DateTime businessDate,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
-            {
-                var dt = _db.GetDataTable(ChatbotProcedureNames.DriverMyVehicle, DriverParams(
-                    normalizedPlate, phoneLast4, cutoffToday, businessDate, top));
-                return FirstOrDefault<ChatbotDriverVehicleRow>(dt);
-            }, ct);
-        }
+            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+            CancellationToken ct = default) =>
+            Task.Run(() => FirstOrDefault<ChatbotDriverVehicleRow>(
+                ExecuteTable(ChatbotProcedureNames.DriverMyVehicle,
+                    DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
         public Task<ChatbotQueuePositionRow?> GetDriverQueuePositionAsync(
-            string normalizedPlate,
-            string phoneLast4,
-            DateTime cutoffToday,
-            DateTime businessDate,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
-            {
-                var dt = _db.GetDataTable(ChatbotProcedureNames.DriverQueuePosition, DriverParams(
-                    normalizedPlate, phoneLast4, cutoffToday, businessDate, top));
-                return FirstOrDefault<ChatbotQueuePositionRow>(dt);
-            }, ct);
-        }
+            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+            CancellationToken ct = default) =>
+            Task.Run(() => FirstOrDefault<ChatbotQueuePositionRow>(
+                ExecuteTable(ChatbotProcedureNames.DriverQueuePosition,
+                    DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
         public Task<ChatbotCallStatusRow?> GetDriverCallStatusAsync(
-            string normalizedPlate,
-            string phoneLast4,
-            DateTime cutoffToday,
-            DateTime businessDate,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
-            {
-                var dt = _db.GetDataTable(ChatbotProcedureNames.DriverCallStatus, DriverParams(
-                    normalizedPlate, phoneLast4, cutoffToday, businessDate, top));
-                return FirstOrDefault<ChatbotCallStatusRow>(dt);
-            }, ct);
-        }
+            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+            CancellationToken ct = default) =>
+            Task.Run(() => FirstOrDefault<ChatbotCallStatusRow>(
+                ExecuteTable(ChatbotProcedureNames.DriverCallStatus,
+                    DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
         public Task<ChatbotInspectionRow?> GetDriverInspectionAsync(
-            string normalizedPlate,
-            string phoneLast4,
-            DateTime cutoffToday,
-            DateTime businessDate,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
-            {
-                var dt = _db.GetDataTable(ChatbotProcedureNames.DriverInspection, DriverParams(
-                    normalizedPlate, phoneLast4, cutoffToday, businessDate, top));
-                return FirstOrDefault<ChatbotInspectionRow>(dt);
-            }, ct);
-        }
+            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+            CancellationToken ct = default) =>
+            Task.Run(() => FirstOrDefault<ChatbotInspectionRow>(
+                ExecuteTable(ChatbotProcedureNames.DriverInspection,
+                    DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
         public Task<ChatbotRegistrationRulesRow?> GetRegistrationRulesAsync(
-            int counterResetOffsetMinutes,
-            int samePlateLockMinutes,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
-            {
-                var dt = _db.GetDataTable(
-                    ChatbotProcedureNames.InfoRegistrationRules,
+            int counterResetOffsetMinutes, int samePlateLockMinutes, CancellationToken ct = default) =>
+            Task.Run(() => FirstOrDefault<ChatbotRegistrationRulesRow>(
+                ExecuteTable(ChatbotProcedureNames.InfoRegistrationRules,
                     new[]
                     {
                         new SqlParameter("@CounterResetOffsetMinutes", counterResetOffsetMinutes),
                         new SqlParameter("@SamePlateLockMinutes", samePlateLockMinutes)
-                    });
-                return FirstOrDefault<ChatbotRegistrationRulesRow>(dt);
-            }, ct);
-        }
+                    })), ct);
 
         public Task<IReadOnlyList<ChatbotTroughBoardRow>> GetTroughsBoardAsync(
-            DateTime cutoffToday,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
+            DateTime cutoffToday, int top, CancellationToken ct = default) =>
+            Task.Run(() =>
             {
-                var dt = _db.GetDataTable(
-                    ChatbotProcedureNames.TroughsBoard,
+                var dt = ExecuteTable(ChatbotProcedureNames.TroughsBoard,
                     new[]
                     {
                         new SqlParameter("@Cutoff", cutoffToday),
@@ -139,18 +94,12 @@ namespace WEB.CMS.Chatbot.Data
                     });
                 return (IReadOnlyList<ChatbotTroughBoardRow>)(dt?.ToList<ChatbotTroughBoardRow>() ?? new List<ChatbotTroughBoardRow>());
             }, ct);
-        }
 
         public Task<IReadOnlyList<ChatbotWeighingExceptionRow>> GetWeighingExceptionsAsync(
-            DateTime businessDate,
-            DateTime cutoff,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
+            DateTime businessDate, DateTime cutoff, int top, CancellationToken ct = default) =>
+            Task.Run(() =>
             {
-                var dt = _db.GetDataTable(
-                    ChatbotProcedureNames.WeighingExceptions,
+                var dt = ExecuteTable(ChatbotProcedureNames.WeighingExceptions,
                     new[]
                     {
                         new SqlParameter("@BusinessDate", businessDate.Date),
@@ -159,18 +108,12 @@ namespace WEB.CMS.Chatbot.Data
                     });
                 return (IReadOnlyList<ChatbotWeighingExceptionRow>)(dt?.ToList<ChatbotWeighingExceptionRow>() ?? new List<ChatbotWeighingExceptionRow>());
             }, ct);
-        }
 
         public Task<IReadOnlyList<ChatbotInspectionExpiringRow>> GetInspectionsExpiringAsync(
-            DateTime cutoffToday,
-            int days,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
+            DateTime cutoffToday, int days, int top, CancellationToken ct = default) =>
+            Task.Run(() =>
             {
-                var dt = _db.GetDataTable(
-                    ChatbotProcedureNames.InspectionsExpiring,
+                var dt = ExecuteTable(ChatbotProcedureNames.InspectionsExpiring,
                     new[]
                     {
                         new SqlParameter("@Cutoff", cutoffToday),
@@ -179,17 +122,12 @@ namespace WEB.CMS.Chatbot.Data
                     });
                 return (IReadOnlyList<ChatbotInspectionExpiringRow>)(dt?.ToList<ChatbotInspectionExpiringRow>() ?? new List<ChatbotInspectionExpiringRow>());
             }, ct);
-        }
 
         public Task<(ChatbotObdDailySummaryRow Summary, IReadOnlyList<ChatbotObdShipToRow> ByShipTo)> GetObdDailyAsync(
-            DateTime businessDate,
-            int top,
-            CancellationToken ct = default)
-        {
-            return Task.Run(() =>
+            DateTime businessDate, int top, CancellationToken ct = default) =>
+            Task.Run(() =>
             {
-                var ds = _db.GetDataSet(
-                    ChatbotProcedureNames.ObdDaily,
+                var ds = ExecuteSet(ChatbotProcedureNames.ObdDaily,
                     new[]
                     {
                         new SqlParameter("@BusinessDate", businessDate.Date),
@@ -206,14 +144,55 @@ namespace WEB.CMS.Chatbot.Data
 
                 return (summary, byShipTo);
             }, ct);
+
+        private DataTable ExecuteTable(string procedureName, SqlParameter[] parameters)
+        {
+            var dataTable = new DataTable();
+            try
+            {
+                using var connection = new SqlConnection(_connectionString);
+                using var command = new SqlCommand(procedureName, connection)
+                {
+                    CommandType = CommandType.StoredProcedure,
+                    CommandTimeout = _commandTimeoutSeconds
+                };
+                if (parameters != null) command.Parameters.AddRange(parameters);
+                using var adapter = new SqlDataAdapter(command);
+                connection.Open();
+                adapter.Fill(dataTable);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram($"Chatbot SP {procedureName}: {ex.Message}");
+            }
+            return dataTable;
+        }
+
+        private DataSet ExecuteSet(string procedureName, SqlParameter[] parameters)
+        {
+            var dataSet = new DataSet();
+            try
+            {
+                using var connection = new SqlConnection(_connectionString);
+                using var command = new SqlCommand(procedureName, connection)
+                {
+                    CommandType = CommandType.StoredProcedure,
+                    CommandTimeout = _commandTimeoutSeconds
+                };
+                if (parameters != null) command.Parameters.AddRange(parameters);
+                using var adapter = new SqlDataAdapter(command);
+                connection.Open();
+                adapter.Fill(dataSet);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram($"Chatbot SP {procedureName}: {ex.Message}");
+            }
+            return dataSet;
         }
 
         private static SqlParameter[] DriverParams(
-            string normalizedPlate,
-            string phoneLast4,
-            DateTime cutoffToday,
-            DateTime businessDate,
-            int top) =>
+            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top) =>
             new[]
             {
                 new SqlParameter("@NormalizedPlate", normalizedPlate),

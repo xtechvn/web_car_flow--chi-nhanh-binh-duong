@@ -38,8 +38,12 @@ public class ChatbotSqlScriptTests
     public void All_scripts_are_create_or_alter_parameterized_no_dynamic_sql()
     {
         var root = ScriptsRoot();
-        var files = Directory.GetFiles(root, "*.sql").OrderBy(f => f).ToList();
-        Assert.True(files.Count >= 10, $"Expected >=10 SQL files, found {files.Count}");
+        // Deploy run order only: NN_*.sql (00–10). PROPOSAL_* index scripts are excluded.
+        var files = Directory.GetFiles(root, "*.sql")
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), @"^\d{2}_"))
+            .OrderBy(f => f)
+            .ToList();
+        Assert.True(files.Count >= 10, $"Expected >=10 numbered SQL files, found {files.Count}");
 
         foreach (var file in files)
         {
@@ -60,6 +64,19 @@ public class ChatbotSqlScriptTests
             Assert.DoesNotContain("EXEC(", text, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("NOLOCK", text, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Fact]
+    public void Proposal_index_script_is_labeled_and_not_in_run_order()
+    {
+        var root = ScriptsRoot();
+        var proposal = Directory.GetFiles(root, "PROPOSAL*.sql").SingleOrDefault();
+        Assert.NotNull(proposal);
+        Assert.Contains("REQUIRES_OWNER_APPROVAL", Path.GetFileName(proposal), StringComparison.OrdinalIgnoreCase);
+        var text = File.ReadAllText(proposal!);
+        Assert.Contains("REQUIRES OWNER APPROVAL", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CREATE NONCLUSTERED INDEX", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotMatch(@"^\d{2}_", Path.GetFileName(proposal!));
     }
 
     [Fact]
@@ -91,6 +108,7 @@ public class ChatbotSqlScriptTests
     {
         var root = ScriptsRoot();
         var files = Directory.GetFiles(root, "*.sql")
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), @"^\d{2}_"))
             .Where(f => File.ReadAllText(f).Contains("dbo.ObdConfig", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
