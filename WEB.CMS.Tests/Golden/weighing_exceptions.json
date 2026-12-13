@@ -1,0 +1,14 @@
+[
+  {
+    "id": 55,
+    "vehicleNumber": "61C11111",
+    "queueNumber": 8,
+    "customerName": "KH A",
+    "exceptionKind": "Thiếu hàng",
+    "weightApproveStatus": "Thiếu hàng",
+    "checkLoadWeight": 100,
+    "vehicleWeightMax": 20000,
+    "obdNetWeightTotal": 19900,
+    "goodsType": 0
+  }
+]

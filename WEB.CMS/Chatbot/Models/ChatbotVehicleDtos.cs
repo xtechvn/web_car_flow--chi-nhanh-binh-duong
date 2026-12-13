@@ -67,6 +67,10 @@ namespace WEB.CMS.Chatbot.Models
         public DateTime? VehicleTroughTimeComeOut { get; set; }
         public List<ChatbotTroughWeightDto> TroughWeights { get; set; } = new();
         public List<ChatbotObdDto> ObdList { get; set; } = new();
+        /// <summary>Duyệt cân: OK | Thiếu hàng | PM REVIEWED (công thức CartoFactoryModel).</summary>
+        public string? WeightApproveStatus { get; set; }
+        public decimal? CheckLoadWeight { get; set; }
+        public decimal? ObdNetWeightTotal { get; set; }
     }
 
     public class ChatbotTroughWeightDto

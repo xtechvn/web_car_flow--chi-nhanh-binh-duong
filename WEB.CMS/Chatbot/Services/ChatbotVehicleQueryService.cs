@@ -101,11 +101,33 @@ namespace WEB.CMS.Chatbot.Services
 
             // Ưu tiên danh sách hôm nay (các board), rồi bổ sung synthetic 7 ngày gần nhất
             var today = await SearchAsync(search);
-            if (today.TotalCount > 0) return today;
+            var pageResult = today.TotalCount > 0
+                ? today
+                : await SearchAsync(new ChatbotVehicleSearchRequest
+                {
+                    Plate = kw,
+                    Stage = "all",
+                    Page = page,
+                    PageSize = pageSize,
+                    FromDate = DateTime.Today.AddDays(-7),
+                    ToDate = DateTime.Today
+                });
 
-            search.FromDate = DateTime.Today.AddDays(-7);
-            search.ToDate = DateTime.Today;
-            return await SearchAsync(search);
+            // Enrich page items with OBD + weigh approval (detail hydrate)
+            var enriched = new List<ChatbotVehicleSummaryDto>();
+            foreach (var item in pageResult.Items)
+            {
+                var detail = await GetByIdAsync(item.Id);
+                enriched.Add(detail ?? item);
+            }
+
+            return new ChatbotPagedResult<ChatbotVehicleSummaryDto>
+            {
+                Items = enriched,
+                Page = pageResult.Page,
+                PageSize = pageResult.PageSize,
+                TotalCount = pageResult.TotalCount
+            };
         }
 
         public async Task<List<ChatbotStageCountDto>> GetStageCountsAsync()

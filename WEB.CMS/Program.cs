@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi.Models;
 using Repositories.IRepositories;
 using Repositories.Repositories;
+using WEB.CMS.Chatbot.Data;
 using WEB.CMS.Chatbot.Models;
 using WEB.CMS.Chatbot.Services;
+using WEB.CMS.Chatbot.Swagger;
 using WEB.CMS.Customize;
 using WEB.CMS.Services;
 
@@ -63,9 +65,12 @@ builder.Services.AddSingleton<PlateAudioGuardService>();
 builder.Services.AddHostedService<RedisSubscriberService>();
 builder.Services.AddSingleton<ManagementUser>();
 
-// Chatbot API (LangGraph / MCP)
+// Chatbot API (LangGraph / MCP) — read-only Q&A by default (WritesEnabled=false)
+builder.Services.AddSingleton<IChatbotReadRepository, ChatbotReadRepository>();
 builder.Services.AddSingleton<ChatbotVehicleQueryService>();
 builder.Services.AddSingleton<ChatbotVehicleWriteService>();
+builder.Services.AddSingleton<ChatbotDriverQueryService>();
+builder.Services.AddSingleton<ChatbotOpsQueryService>();
 builder.Services.AddSingleton<ChatbotAuditLogger>();
 
 builder.Services.AddEndpointsApiExplorer();
@@ -75,11 +80,11 @@ builder.Services.AddSwaggerGen(c =>
     {
         Title = "Cargill CMS Chatbot API",
         Version = "v1",
-        Description = "HTTP API for LangGraph chatbot / MCP tools — vehicle flow (Bình Dương)."
+        Description = "HTTP API for LangGraph chatbot / MCP tools — vehicle flow (Bình Dương). Write endpoints hidden unless ChatbotApi:WritesEnabled=true."
     });
     c.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
     {
-        Description = "API key trong header (mặc định X-Api-Key). Key read-only không gọi được endpoint write.",
+        Description = "API key trong header (mặc định X-Api-Key). Scopes: driver | read | write.",
         Name = "X-Api-Key",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.ApiKey,
@@ -99,6 +104,7 @@ builder.Services.AddSwaggerGen(c =>
     c.DocInclusionPredicate((_, api) =>
         api.RelativePath != null &&
         api.RelativePath.StartsWith("api/chatbot", StringComparison.OrdinalIgnoreCase));
+    c.DocumentFilter<ChatbotWritesDocumentFilter>();
 });
 
 // Add SignalR với cấu hình KeepAlive

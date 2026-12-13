@@ -1,116 +1,88 @@
 # Chatbot API Contract (WEB.CMS)
 
-HTTP API dành cho chatbot LangGraph / MCP tools — đọc và (có duyệt) ghi dữ liệu luồng xe Cargill Bình Dương.
+HTTP API cho chatbot LangGraph / MCP tools — **read-only Q&A** luồng xe Cargill Bình Dương (mặc định). Write endpoints vẫn giữ trong code nhưng **tắt** qua `ChatbotApi:WritesEnabled` (default `false`).
 
 **Base path:** `/api/chatbot`  
 **Swagger UI:** `/swagger/chatbot` (tắt bằng `ChatbotApi:EnableSwagger=false`)  
-**OpenAPI JSON:** `/swagger/chatbot/swagger.json`
+**OpenAPI JSON:** `/swagger/chatbot/swagger.json`  
+**SQL scripts:** `Database/Chatbot/` (deploy trên DB copy trước)
 
-> Tài liệu này dùng để sinh MCP tools phía Python. Mọi response đều theo envelope dưới đây.
+> Response envelope thống nhất. Driver endpoints **không** trả SĐT đầy đủ, danh sách KH/xe khác, hay số cân.
 
 ---
 
-## 1. Auth
+## 1. Auth & scopes
 
 | Thành phần | Giá trị |
 |---|---|
-| Header | `X-Api-Key` (đổi được qua `ChatbotApi:HeaderName`) |
-| Config section | `ChatbotApi` trong `appsettings.json` (xem `WEB.CMS/appsettings.Chatbot.example.json`) |
-| Cookie CMS | **Không** dùng — `[AllowAnonymous]` + API key riêng |
+| Header | `X-Api-Key` (`ChatbotApi:HeaderName`) |
+| Config | `ChatbotApi` — xem `WEB.CMS/appsettings.Chatbot.example.json` |
+| Cookie CMS | **Không** dùng |
+
+### Permissions (key scope)
+
+| Scope | Được gọi |
+|---|---|
+| `driver` | Chỉ `driver/*` và `info/*` |
+| `read` | Mọi endpoint đọc (gồm driver/info) |
+| `write` | Endpoint ghi (hiện unused khi `WritesEnabled=false`); ngầm có `read` |
+
+- Sai/thiếu key → **401**
+- Key thiếu scope → **403** `FORBIDDEN`
+- `WritesEnabled=false` → write trả **404** `WRITES_DISABLED` và **ẩn khỏi Swagger**
 
 ### Config keys
 
-| Key | Ý nghĩa |
+| Key | Ý nghĩa | Default |
+|---|---|---|
+| `WritesEnabled` | Bật register/status/notes | `false` |
+| `CounterResetOffsetMinutes` | Offset STT vs TIME_RESET | `5` |
+| `SamePlateLockMinutes` | Khóa biển trùng | `15` |
+| `Keys[].Permissions` | `driver` / `read` / `write` | — |
+
+### Envelope
+
+```json
+{ "success": true, "code": "OK", "message": null, "data": { } }
+```
+
+### Structured logging
+
+Mỗi call log: `key`, `endpoint`, `latencyMs`, `rowCount`, `success`, `code` — **không** log PII (biển/SĐT).
+
+---
+
+## 2. Business date (TIME_RESET)
+
+Khớp CMS boards + FE `RegistrationScheduleService`:
+
+- Đọc `AllCode.TIME_RESET` (mặc định `17:55`)
+- `periodEnd = today + TIME_RESET − CounterResetOffsetMinutes`; nếu `now >= periodEnd` → +1 ngày
+- `BusinessDate = periodEnd.Date`
+- Cửa sổ list: `@Cutoff = calendarDay + TIME_RESET`, `@PrevFloor = Cutoff − 1 day − 5 phút`
+
+---
+
+## 3. Endpoints — DRIVER / INFO (scope `driver` hoặc `read`)
+
+Nhận diện xe: `plate` (normalize: UPPER, bỏ non-alphanumeric) + `phoneLast4` (4 chữ số).  
+Mismatch / not found → cùng **404** `{ "code": "NOT_FOUND", "message": "Không tìm thấy xe phù hợp" }` (không enumeration).
+
+### 3.1 `GET /api/chatbot/driver/my-vehicle`
+
+| | |
 |---|---|
-| `ChatbotApi:HeaderName` | Tên header (mặc định `X-Api-Key`) |
-| `ChatbotApi:EnableSwagger` | Bật Swagger UI (mặc định `true`) |
-| `ChatbotApi:DefaultPageSize` | Page size mặc định (`20`) |
-| `ChatbotApi:MaxPageSize` | Giới hạn page size (`100`) |
-| `ChatbotApi:Keys[]:Name` | Tên key (audit log) |
-| `ChatbotApi:Keys[]:Key` | Secret — **không hardcode trong code** |
-| `ChatbotApi:Keys[]:Permissions` | `["read"]` hoặc `["read","write"]` |
-| `ChatbotApi:Keys[]:IsEnabled` | Bật/tắt key |
+| **Purpose** | STT, giờ đăng ký, ngày nghiệp vụ, stage B1–B6, list online vs nhà máy |
+| **Scope** | driver / read |
+| **SP** | `SP_Chatbot_DriverMyVehicle` |
 
-- Key chỉ có `read` → **403** khi gọi endpoint write.
-- Key có `write` → được cả read lẫn write.
-- Sai/thiếu key → **401**.
-- Chưa cấu hình `Keys` → **401** `AUTH_NOT_CONFIGURED`.
+**Query:** `plate` (string), `phoneLast4` (string, `\d{4}`)
 
-### Envelope chung
-
-```json
-{
-  "success": true,
-  "code": "OK",
-  "message": null,
-  "data": { }
-}
-```
-
-Lỗi:
-
-```json
-{
-  "success": false,
-  "code": "VALIDATION_ERROR",
-  "message": "PlateNumber tối đa 20 ký tự",
-  "data": null
-}
-```
-
-### Phân trang (`data` khi list)
-
-```json
-{
-  "items": [ ],
-  "page": 1,
-  "pageSize": 20,
-  "totalCount": 42,
-  "totalPages": 3
-}
-```
-
----
-
-## 2. Flow stages (đọc)
-
-| `stage` | Ý nghĩa | Board CMS |
-|---|---|---|
-| `registered` | Đăng ký online, chờ đến NM | Danh sách đăng ký |
-| `factory` | B1 bảo vệ / đến NM | CartoFactory |
-| `processing` | B2 CS phân loại | ProcessingIsLoading |
-| `call_scale` | B3 gọi cân | CallTheScale |
-| `weighed_in` | B4 cân đầu vào | WeighedInput |
-| `trough` | B5 máng | CarCallList |
-| `weighed_out` | B6 cân ra | ListVehicles |
-| `all` | Gộp các board (dedupe theo Id) | — |
-
----
-
-## 3. Endpoints — READ
-
-### 3.1 `GET /api/chatbot/vehicles`
-
-Tìm / liệt kê xe.
-
-| Query | Type | Mô tả |
-|---|---|---|
-| `plate` | string | Biển số (partial, normalize) |
-| `phone` | string | SĐT chứa chuỗi |
-| `stage` | string | Xem bảng stage; mặc định `all` nếu không truyền date |
-| `loadType` | int? | 0 xanh / 1 thường / 2 đỏ |
-| `vehicleStatus` | int? | 0 đến NM / 1 blank / 2 rác |
-| `date` | date | Ngày nghiệp vụ (dùng SP synthetic) |
-| `fromDate`, `toDate` | date | Khoảng ngày (tối đa 31 ngày) |
-| `page`, `pageSize` | int | Phân trang (pageSize ≤ MaxPageSize) |
-
-**Permission:** read
-
-**Sample**
+**Example**
 
 ```http
-GET /api/chatbot/vehicles?stage=factory&page=1&pageSize=20
-X-Api-Key: <read-or-write-key>
+GET /api/chatbot/driver/my-vehicle?plate=61C-12345&phoneLast4=4567
+X-Api-Key: <driver-or-read-key>
 ```
 
 ```json
@@ -118,309 +90,277 @@ X-Api-Key: <read-or-write-key>
   "success": true,
   "code": "OK",
   "data": {
-    "items": [
-      {
-        "id": 1234,
-        "recordNumber": 15,
-        "loadingOrder": 3,
-        "displayStt": 3,
-        "vehicleNumber": "61C12345",
-        "customerName": "CÔNG TY ABC",
-        "driverName": "NGUYỄN VĂN A",
-        "phoneNumber": "0901234567",
-        "vehicleStatus": 0,
-        "vehicleStatusName": "Đã đến NM",
-        "flowStage": "factory",
-        "flowStageLabel": "B1 — Đến nhà máy / bảo vệ"
-      }
-    ],
-    "page": 1,
-    "pageSize": 20,
-    "totalCount": 1,
-    "totalPages": 1
+    "queueNumber": 3,
+    "registrationTime": "2026-12-13T08:30:00",
+    "businessDate": "2026-12-13T00:00:00",
+    "currentStage": "B1",
+    "currentStageLabelVi": "B1 — Đến nhà máy / bảo vệ",
+    "listKind": "at_factory",
+    "listKindLabelVi": "Danh sách xe đến nhà máy",
+    "vehicleNumber": "61C12345"
+  }
+}
+```
+
+**Errors:** 400 `VALIDATION_ERROR`, 404 `NOT_FOUND`, 401/403
+
+**Tool description**
+
+```json
+{
+  "name": "driver_my_vehicle",
+  "description_vi": "Tra cứu xe của tài xế: số thứ tự, giờ đăng ký, ngày nghiệp vụ, giai đoạn B1–B6 và danh sách (online sau cut-off / đến nhà máy).",
+  "description_en": "Look up the driver's vehicle: queue number, registration time, business date, stage B1–B6, and list (online after cut-off vs at factory).",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "plate": { "type": "string", "description": "License plate (any punctuation OK; normalized server-side)" },
+      "phoneLast4": { "type": "string", "pattern": "^\\d{4}$", "description": "Last 4 digits of registered phone" }
+    },
+    "required": ["plate", "phoneLast4"]
   }
 }
 ```
 
 ---
 
-### 3.2 `GET /api/chatbot/vehicles/{id}`
+### 3.2 `GET /api/chatbot/driver/queue-position`
 
-Chi tiết xe (cân, OBD, ghi chú, timestamps).
-
-**Permission:** read  
-**404** nếu không có.
-
-```http
-GET /api/chatbot/vehicles/1234
-X-Api-Key: <key>
-```
-
----
-
-### 3.3 `GET /api/chatbot/vehicles/by-plate/{plate}`
-
-Tra cứu theo biển số: ưu tiên board hôm nay, fallback synthetic 7 ngày.
-
-| Query | Default |
+| | |
 |---|---|
-| `page` | 1 |
-| `pageSize` | 20 |
+| **Purpose** | Số xe phía trước cùng stage/list + ước lượng chờ |
+| **Scope** | driver / read |
+| **SP** | `SP_Chatbot_DriverQueuePosition` |
 
-**Permission:** read
+**Estimate formula:**  
+`estimatedWaitMinutes = vehiclesAhead × avgMinutesPerVehicleToday`  
+`avgMinutesPerVehicleToday = AVG(duration minutes)` của xe cùng stage trong cửa sổ ngày (proxy: arrival → trough out / weigh complete, 1–480 phút).  
+Trả `null` khi `sampleCount < 3`.
 
-```http
-GET /api/chatbot/vehicles/by-plate/61C12345
-X-Api-Key: <key>
-```
-
----
-
-### 3.4 `GET /api/chatbot/vehicles/stage/{stage}`
-
-Alias tiện cho MCP: list theo stage.
-
-```http
-GET /api/chatbot/vehicles/stage/processing?plate=61C
-X-Api-Key: <key>
-```
-
-**Permission:** read
-
----
-
-### 3.5 `GET /api/chatbot/vehicles/{id}/trough-weights`
-
-Lịch sử cân máng (`TroughWeight`).
-
-**Permission:** read
-
----
-
-### 3.6 `GET /api/chatbot/stats/summary`
-
-Tổng hợp ngày (SP `SP_CountTotalVehicleInspectionSynthetic`) + `countsByStage` board hiện tại.
-
-| Query | Mô tả |
-|---|---|
-| `date` | Mặc định hôm nay |
-
-**Permission:** read
-
-**Sample response `data`**
+**Example `data`**
 
 ```json
 {
-  "fromDate": "2026-12-13T00:00:00",
-  "toDate": "2026-12-13T00:00:00",
-  "totalCar": 120,
-  "totalCarCompleted": 80,
-  "totalCarUnfinished": 40,
-  "totalCarArriving16h": 5,
-  "totalCarMultipleTrough": 3,
-  "totalWeightTroughType": 1500.5,
-  "totalWeightNotCompleted": 200.0,
-  "avgTimePerCompletedCarHour": 1.2,
-  "countsByStage": {
-    "registered": 10,
-    "factory": 8,
-    "processing": 12,
-    "call_scale": 5,
-    "weighed_in": 4,
-    "trough": 6,
-    "weighed_out": 3
+  "queueNumber": 7,
+  "currentStage": "B3",
+  "currentStageLabelVi": "B3 — Gọi vào cân",
+  "listKind": "at_factory",
+  "vehiclesAhead": 4,
+  "estimatedWaitMinutes": null,
+  "avgMinutesPerVehicleToday": 12,
+  "sampleCount": 2,
+  "estimateFormula": "estimatedWaitMinutes = vehiclesAhead * avgMinutesPerVehicleToday; ..."
+}
+```
+
+**Tool**
+
+```json
+{
+  "name": "driver_queue_position",
+  "description_vi": "Vị trí xếp hàng: số xe phía trước và ước lượng phút chờ (null nếu chưa đủ mẫu).",
+  "description_en": "Queue position: vehicles ahead and estimated wait minutes (null if insufficient samples).",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "plate": { "type": "string" },
+      "phoneLast4": { "type": "string", "pattern": "^\\d{4}$" }
+    },
+    "required": ["plate", "phoneLast4"]
   }
 }
 ```
 
-Dùng cho câu hỏi: *"hôm nay có bao nhiêu xe đang chờ"* → xem `countsByStage.registered` / `factory` / `totalCarUnfinished`.
+---
+
+### 3.3 `GET /api/chatbot/driver/call-status`
+
+| | |
+|---|---|
+| **Purpose** | Đã gọi cân / máng chưa, số máng, trạng thái máng, timestamps |
+| **Scope** | driver / read |
+| **SP** | `SP_Chatbot_DriverCallStatus` |
+
+**Tool:** `driver_call_status` — same `plate` + `phoneLast4` schema.
 
 ---
 
-### 3.7 `GET /api/chatbot/stats/counts-by-stage`
+### 3.4 `GET /api/chatbot/driver/inspection`
 
-Chỉ đếm theo board hiện tại.
+| | |
+|---|---|
+| **Purpose** | Hạn đăng kiểm + status 1–4 |
+| **Scope** | driver / read |
+| **SP** | `SP_Chatbot_DriverInspection` |
 
-**Permission:** read
+Status: `1` chưa có · `2` còn hạn · `3` sắp hết (≤7 ngày) · `4` hết hạn (khớp `InspectionRepository.ResolveInspectionStatusCode`).
 
----
-
-### 3.8 `GET /api/chatbot/lookups`
-
-Danh sách AllCode type được phép.
-
-**Permission:** read
+**Tool:** `driver_inspection` — same identity params.
 
 ---
 
-### 3.9 `GET /api/chatbot/lookups/{type}`
+### 3.5 `GET /api/chatbot/info/registration-rules`
 
-Nhãn trạng thái (VD `VEHICLE_STATUS`, `LOAD_TYPE`, …).
+| | |
+|---|---|
+| **Purpose** | TIME_RESET, offset, rule 15 phút trùng biển, business date nếu đăng ký ngay bây giờ |
+| **Scope** | driver / read |
+| **SP** | `SP_Chatbot_InfoRegistrationRules` |
 
-**Permission:** read  
-**400** nếu type không trong whitelist.
-
-```http
-GET /api/chatbot/lookups/VEHICLE_STATUS
-X-Api-Key: <key>
-```
+**Example `data`**
 
 ```json
 {
-  "success": true,
-  "code": "OK",
-  "data": [
-    { "codeValue": 0, "description": "Đã đến NM", "type": "VEHICLE_STATUS" },
-    { "codeValue": 1, "description": "Blank", "type": "VEHICLE_STATUS" },
-    { "codeValue": 2, "description": "Rác", "type": "VEHICLE_STATUS" }
-  ]
+  "timeReset": "17:55",
+  "counterResetOffsetMinutes": 5,
+  "samePlateLockMinutes": 15,
+  "now": "2026-12-13T10:00:00",
+  "businessDateForRegistrationNow": "2026-12-13T00:00:00",
+  "periodStart": "2026-12-12T17:50:00",
+  "periodEnd": "2026-12-13T17:50:00",
+  "explanationVi": "...",
+  "explanationEn": "..."
+}
+```
+
+**Tool**
+
+```json
+{
+  "name": "info_registration_rules",
+  "description_vi": "Quy tắc đăng ký: giờ cắt TIME_RESET, offset reset STT, khóa biển 15 phút, ngày nghiệp vụ hiện tại.",
+  "description_en": "Registration rules: TIME_RESET cut-off, STT reset offset, 15-minute same-plate lock, current business date.",
+  "parameters": { "type": "object", "properties": {}, "required": [] }
 }
 ```
 
 ---
 
-## 4. Endpoints — WRITE
+## 4. Endpoints — STAFF READ (scope `read`)
 
-Mọi write đều ghi audit: key name, thời điểm, payload, kết quả (ILogger + Telegram `LogHelper`).
+### 4.1 `GET /api/chatbot/troughs/board`
 
-### 4.1 `POST /api/chatbot/vehicles/register`
+| | |
+|---|---|
+| **Purpose** | Máng 1–9: xe hiện tại (biển, STT), trạng thái, since-when |
+| **Scope** | read |
+| **SP** | `SP_Chatbot_TroughsBoard` |
 
-Đăng ký xe — cùng `RegistrationImportService.ImportIfNotExistsAsync` với n8n (chống trùng STT + biển trong 12h).
+**Tool:** `troughs_board` — no parameters.
 
-**Permission:** write
+---
 
-**Body**
+### 4.2 `GET /api/chatbot/weighing/exceptions?date=`
 
-```json
-{
-  "plateNumber": "61C12345",
-  "queueNumber": 42,
-  "registrationTime": "2026-12-13T08:30:00+07:00",
-  "phoneNumber": "0901234567",
-  "customerName": "CÔNG TY ABC",
-  "driverName": "NGUYỄN VĂN A",
-  "vehicleLoad": "20",
-  "camp": ""
-}
-```
+| | |
+|---|---|
+| **Purpose** | Xe có duyệt cân "Thiếu hàng" / "PM REVIEWED" hoặc quá tải đăng kiểm (`CheckLoadWeight < 0`) |
+| **Scope** | read |
+| **SP** | `SP_Chatbot_WeighingExceptions` |
+| **Query** | `date` (business/calendar date for window; default today) |
 
-| Field | Bắt buộc | Ghi chú |
+Công thức duyệt cân khớp `CartoFactoryModel.WeightApproveStatus`.
+
+**Tool:** `weighing_exceptions` — `{ "date": { "type": "string", "format": "date" } }`
+
+---
+
+### 4.3 `GET /api/chatbot/inspections/expiring?days=7`
+
+| | |
+|---|---|
+| **Purpose** | Xe cửa sổ ngày nghiệp vụ hiện tại có đăng kiểm sắp hết / hết hạn |
+| **Scope** | read |
+| **SP** | `SP_Chatbot_InspectionsExpiring` |
+
+**Tool:** `inspections_expiring` — `{ "days": { "type": "integer", "default": 7, "minimum": 1, "maximum": 90 } }`
+
+---
+
+### 4.4 `GET /api/chatbot/obd/daily?date=`
+
+| | |
+|---|---|
+| **Purpose** | Tổng hợp OBD theo ngày (count, Σ net weight, theo ship-to) |
+| **Scope** | read |
+| **SP** | `SP_Chatbot_ObdDaily` |
+| **Note** | `ObdConfig.LoadingDate` dùng **calendar day** (như `SP_GetObdBusinessDate`), không phải TIME_RESET |
+
+**Tool:** `obd_daily` — `{ "date": { "type": "string", "format": "date" } }`
+
+---
+
+## 5. Existing vehicle / stats / lookups (scope `read`)
+
+| Method | Route | Notes |
 |---|---|---|
-| `plateNumber` | Có | ≤ 20 |
-| `queueNumber` | Có | > 0 (STT đăng ký) |
-| `registrationTime` | Không | Mặc định `DateTime.Now` |
-| còn lại | Không | |
+| GET | `/vehicles` | Search/list |
+| GET | `/vehicles/{id}` | Detail — **enriched** with `obdList`, `weightApproveStatus`, `checkLoadWeight` |
+| GET | `/vehicles/by-plate/{plate}` | Page hydrated with detail (OBD + duyệt cân) |
+| GET | `/vehicles/stage/{stage}` | Board alias |
+| GET | `/vehicles/{id}/trough-weights` | TroughWeight history |
+| GET | `/stats/summary` | Day totals + stage counts |
+| GET | `/stats/counts-by-stage` | Board counts |
+| GET | `/lookups`, `/lookups/{type}` | AllCode whitelist |
 
-**Response codes:** `INSERTED` | `DUPLICATE` | `VALIDATION_ERROR` | `SQL_INSERT_FAILED`
-
-```json
-{
-  "success": true,
-  "code": "INSERTED",
-  "message": "Đăng ký xe thành công",
-  "data": { "id": 1234, "alreadyExists": false, "flowStage": "registered" }
-}
-```
+Stages: `registered|factory|processing|call_scale|weighed_in|trough|weighed_out|all`
 
 ---
 
-### 4.2 `POST /api/chatbot/vehicles/{id}/status`
+## 6. Write endpoints (disabled by default)
 
-Cập nhật trạng thái — **cùng rule** `CarController.UpdateStatus` cho các type được phép.
+Kept in code; require `ChatbotApi:WritesEnabled=true` **and** scope `write`.
 
-**Permission:** write
+| Method | Route | When disabled |
+|---|---|---|
+| POST | `/vehicles/register` | **404** `WRITES_DISABLED`, hidden from Swagger |
+| POST | `/vehicles/{id}/status` | same |
+| PATCH | `/vehicles/{id}/notes` | same |
 
-**Body**
+---
 
-```json
-{
-  "type": 1,
-  "status": 0,
-  "weight": 0,
-  "note": "Xe đến cổng 1"
-}
-```
+## 7. HTTP status & codes
 
-| `type` | Station | Field cập nhật | `status` thường dùng |
+| HTTP | `code` | Ý nghĩa |
+|---|---|---|
+| 200 | `OK` | Thành công |
+| 400 | `VALIDATION_ERROR` | Sai input |
+| 401 | `UNAUTHORIZED`, `AUTH_NOT_CONFIGURED` | Key |
+| 403 | `FORBIDDEN` | Thiếu scope |
+| 404 | `NOT_FOUND`, `WRITES_DISABLED` | Không thấy / write tắt |
+| 500 | `SERVER_ERROR` | Lỗi hệ thống |
+
+---
+
+## 8. MCP / tool-calling map
+
+| Tool name | Route | Scope | SP |
 |---|---|---|---|
-| **1** | B1 bảo vệ | `VehicleStatus` (+ `VehicleArrivalDate`, gán `LoadingOrder` khi đến NM) | `0` đến NM, `1` blank, `2` rác |
-| **2** | B2 phân loại | `LoadType` (+ Rank map) | `0` xanh, `1` thường, `2` đỏ |
-| **8** | B2 hoàn tất TC | `LoadingStatus` | `0` đã HTTC, `1` blank |
-| **3** | B3 gọi cân | `VehicleWeighingType` | `0` đã vào cân, `1` blank |
-| **9** | B4 cân vào | `VehicleWeighedstatus` | `0` đã cân xong, `1` blank |
-| **7** | B6 cân ra | `VehicleWeighingStatus` | `0` đã cân ra, `1` quay lại KT, `2` blank |
+| `driver_my_vehicle` | GET `/driver/my-vehicle` | driver | `SP_Chatbot_DriverMyVehicle` |
+| `driver_queue_position` | GET `/driver/queue-position` | driver | `SP_Chatbot_DriverQueuePosition` |
+| `driver_call_status` | GET `/driver/call-status` | driver | `SP_Chatbot_DriverCallStatus` |
+| `driver_inspection` | GET `/driver/inspection` | driver | `SP_Chatbot_DriverInspection` |
+| `info_registration_rules` | GET `/info/registration-rules` | driver | `SP_Chatbot_InfoRegistrationRules` |
+| `troughs_board` | GET `/troughs/board` | read | `SP_Chatbot_TroughsBoard` |
+| `weighing_exceptions` | GET `/weighing/exceptions` | read | `SP_Chatbot_WeighingExceptions` |
+| `inspections_expiring` | GET `/inspections/expiring` | read | `SP_Chatbot_InspectionsExpiring` |
+| `obd_daily` | GET `/obd/daily` | read | `SP_Chatbot_ObdDaily` |
+| `list_vehicles` | GET `/vehicles` | read | board / synthetic SPs |
+| `get_vehicle` | GET `/vehicles/{id}` | read | detail SP |
+| `get_vehicle_by_plate` | GET `/vehicles/by-plate/{plate}` | read | boards + detail |
+| `get_stats_summary` | GET `/stats/summary` | read | `SP_CountTotalVehicleInspectionSynthetic` |
+| `get_lookup` | GET `/lookups/{type}` | read | AllCode |
 
-**Không hỗ trợ qua chatbot:** type **4 / 6** (chọn máng / thao tác máng) — dùng UI CMS (rule một xe / máng phức tạp).
-
-Guards giống UI (ví dụ type 1 bị chặn nếu đã HTTC; type 3 bị chặn nếu đã cân đầu vào…).
-
-```http
-POST /api/chatbot/vehicles/1234/status
-X-Api-Key: <write-key>
-Content-Type: application/json
-
-{ "type": 1, "status": 0, "note": "Đã check giấy tờ" }
-```
+Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`) chỉ bật khi `WritesEnabled=true`.
 
 ---
 
-### 4.3 `PATCH /api/chatbot/vehicles/{id}/notes`
+## 9. Deploy SQL
 
-Cập nhật ghi chú (chỉ field gửi lên mới ghi đè).
+1. Restore / use a **copy** of `Cargill_BinhDuong_v2`
+2. Run scripts in order — see `Database/Chatbot/README.md`
+3. Create login outside repo; map to role `chatbot_reader` (EXECUTE only)
+4. Point CMS connection (secret store) at the DB after validation
+5. Set `ChatbotApi:Keys` with `driver` and `read` keys; keep `WritesEnabled=false`
 
-**Permission:** write
-
-```json
-{
-  "protectNotes": "Ghi chú bảo vệ",
-  "csNotes": "Ghi chú CS",
-  "csInternalNotes": "Nội bộ",
-  "note": "Ghi chú chung"
-}
-```
-
-Cần ≥ 1 field.
-
----
-
-## 5. HTTP status & code
-
-| HTTP | `code` (thường gặp) | Ý nghĩa |
-|---|---|---|
-| 200 | `OK`, `INSERTED`, `DUPLICATE`, `UPDATED` | Thành công |
-| 400 | `VALIDATION_ERROR`, `BUSINESS_RULE`, `INVALID_TYPE` | Sai input / rule nghiệp vụ |
-| 401 | `UNAUTHORIZED`, `AUTH_NOT_CONFIGURED` | Sai/thiếu key |
-| 403 | `FORBIDDEN` | Key không có quyền write |
-| 404 | `NOT_FOUND` | Không có xe |
-| 500 | `SERVER_ERROR`, `SQL_INSERT_FAILED`, `UPDATE_FAILED` | Lỗi hệ thống |
-
----
-
-## 6. Gợi ý map MCP tools (Python)
-
-| Tool name | Method + route | R/W |
-|---|---|---|
-| `list_vehicles` | `GET /api/chatbot/vehicles` | read |
-| `get_vehicle` | `GET /api/chatbot/vehicles/{id}` | read |
-| `get_vehicle_by_plate` | `GET /api/chatbot/vehicles/by-plate/{plate}` | read |
-| `list_vehicles_by_stage` | `GET /api/chatbot/vehicles/stage/{stage}` | read |
-| `get_trough_weights` | `GET /api/chatbot/vehicles/{id}/trough-weights` | read |
-| `get_stats_summary` | `GET /api/chatbot/stats/summary` | read |
-| `get_counts_by_stage` | `GET /api/chatbot/stats/counts-by-stage` | read |
-| `list_lookup_types` | `GET /api/chatbot/lookups` | read |
-| `get_lookup` | `GET /api/chatbot/lookups/{type}` | read |
-| `register_vehicle` | `POST /api/chatbot/vehicles/register` | write |
-| `update_vehicle_status` | `POST /api/chatbot/vehicles/{id}/status` | write |
-| `update_vehicle_notes` | `PATCH /api/chatbot/vehicles/{id}/notes` | write |
-
-Write tools nên yêu cầu **user duyệt tường minh** trước khi gọi.
-
----
-
-## 7. Quyết định / hạn chế cần biết
-
-1. **STT (`queueNumber`)** khi đăng ký qua chatbot: caller phải cấp — API không tự cấp số Redis như FE `registerV2`. Có thể tích hợp cấp số sau nếu cần.
-2. **Thao tác máng (B5 type 4/6)** cố ý không expose — tránh xung đột một xe / một máng.
-3. **Phân trang** của list board: SP hiện tại không OFFSET; API paginate in-memory sau khi lấy board (đủ cho quy mô nhà máy / ngày).
-4. **Cân số (VehicleWeightIn/Out, multi-SKU)** chưa có endpoint ghi riêng — đọc có trong detail; ghi cân vẫn qua UI cân.
-5. Key chatbot **tách** khỏi `RegistrationConsumer:ApiKey` (n8n).
+**Do not** commit real connection strings or API keys.

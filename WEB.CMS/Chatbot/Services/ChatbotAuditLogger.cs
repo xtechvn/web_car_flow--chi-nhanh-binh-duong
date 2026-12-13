@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Utilities;
 using WEB.CMS.Chatbot.Auth;
@@ -5,7 +6,7 @@ using WEB.CMS.Chatbot.Auth;
 namespace WEB.CMS.Chatbot.Services
 {
     /// <summary>
-    /// Audit mọi thao tác ghi của chatbot qua ILogger + Telegram (LogHelper hiện có của dự án).
+    /// Audit write + structured log mỗi lần gọi chatbot (không PII).
     /// </summary>
     public class ChatbotAuditLogger
     {
@@ -29,9 +30,7 @@ namespace WEB.CMS.Chatbot.Services
             string? resultMessage,
             int? entityId = null)
         {
-            var keyName = http.Items.TryGetValue(ChatbotHttpContextKeys.ApiKeyName, out var nameObj)
-                ? nameObj?.ToString() ?? "unknown"
-                : "unknown";
+            var keyName = ResolveKeyName(http);
 
             string payloadJson;
             try
@@ -54,5 +53,34 @@ namespace WEB.CMS.Chatbot.Services
 
             _ = Task.Run(() => LogHelper.InsertLogTelegram(line));
         }
+
+        /// <summary>
+        /// Structured call log: key name, endpoint, latency, row count — no PII (no plate/phone).
+        /// </summary>
+        public void LogApiCall(
+            HttpContext http,
+            string endpoint,
+            long latencyMs,
+            int rowCount,
+            bool success,
+            string? code = null)
+        {
+            var keyName = ResolveKeyName(http);
+            _logger.LogInformation(
+                "ChatbotApiCall key={KeyName} endpoint={Endpoint} latencyMs={LatencyMs} rowCount={RowCount} success={Success} code={Code}",
+                keyName,
+                endpoint,
+                latencyMs,
+                rowCount,
+                success,
+                code ?? (success ? "OK" : "ERROR"));
+        }
+
+        public static Stopwatch StartTimer() => Stopwatch.StartNew();
+
+        private static string ResolveKeyName(HttpContext http) =>
+            http.Items.TryGetValue(ChatbotHttpContextKeys.ApiKeyName, out var nameObj)
+                ? nameObj?.ToString() ?? "unknown"
+                : "unknown";
     }
 }
