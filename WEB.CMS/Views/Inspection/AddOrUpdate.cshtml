@@ -1,113 +1,159 @@
-﻿@{
+@{
     Layout = null;
-
 }
-@using Entities.Models
 @using Entities.ViewModels
 @model InspectionModel
-<style>
-    .error{
-        color:red;
-    }
-</style>
-<form id="form_inspection" onsubmit="return false">
-    @if (Model == null)
-    {
-        <input type="hidden" id="Id" value="0" />
-        <div class="form-grid">
-            <!-- Họ tên -->
-            <div class="form-group">
-                <label>Biển số xe <span>*</span></label>
-                <input type="text" id="VehicleNumber" name="VehicleNumber" placeholder="Nhập tên menu">
-            </div>
+@{
+    var isNew = Model == null;
+    var id = isNew ? 0 : Model.Id;
+    var prefillPlate = ViewBag.PrefillPlate as string ?? "";
+    var lockPlate = ViewBag.LockPlate == true || !isNew;
+    var plate = !isNew
+        ? (Model.VehicleNumber ?? "")
+        : (!string.IsNullOrWhiteSpace(prefillPlate) ? prefillPlate : "");
+    var chassis = isNew ? "" : (Model.ChassisNumber ?? "");
+    var expDate = !isNew && Model.ExpirationDate.HasValue ? Model.ExpirationDate.Value.ToString("yyyy-MM-dd") : "";
+    var klcc = !isNew ? (Model.KlccWeight ?? Model.VehicleWeight ?? 0m) : 0m;
+    var trailerNo = isNew ? "" : (Model.TrailerNumber ?? "");
+    var trailerW = !isNew ? (Model.TrailerWeight ?? 0m) : 0m;
+    var trailerChassis = isNew ? "" : (Model.TrailerChassisNumber ?? "");
+    var trailerExp = !isNew && Model.TrailerExpirationDate.HasValue ? Model.TrailerExpirationDate.Value.ToString("yyyy-MM-dd") : "";
+    var jWeight = !isNew ? (Model.VehicleWeight ?? 0m) : 0m;
+    var kMax = !isNew ? (Model.VehicleWeightMax ?? 0m) : 0m;
+}
+<form id="form_inspection" class="cms-quick-edit cms-insp-form" onsubmit="return false">
+    <input type="hidden" id="Id" value="@id" />
+    <input type="hidden" id="InspectionDate" name="InspectionDate" value="@expDate" />
 
-            <!-- Ngày sinh -->
-            <div class="form-group">
-                <label>Trọng lượng(Kg)<span>*</span></label>
-                <input type="text" id="VehicleWeight"  class="currency" name="VehicleWeight" />
+    <div class="cms-quick-edit__body cms-insp-form__body">
+        <section class="cms-insp-block cms-insp-block--truck">
+            <h3 class="cms-insp-block__title">Thông tin xe tải / container</h3>
+            <div class="cms-insp-grid">
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="VehicleNumber">Biển số xe <span class="req">*</span></label>
+                    @if (lockPlate)
+                    {
+                        <input type="hidden" name="VehicleNumber" value="@plate" />
+                        <input type="text" id="VehicleNumber" class="cms-quick-edit__input"
+                               value="@plate" disabled readonly
+                               style="background:#f2f4f7" autocomplete="off" />
+                    }
+                    else
+                    {
+                        <input type="text" id="VehicleNumber" name="VehicleNumber" class="cms-quick-edit__input"
+                               placeholder="VD: 51C-12345" value="@plate" autocomplete="off" />
+                    }
+                </div>
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="ChassisNumber">Số khung (6 ký tự cuối)</label>
+                    <input type="text" id="ChassisNumber" name="ChassisNumber" class="cms-quick-edit__input"
+                           maxlength="6" placeholder="6 ký tự cuối" value="@chassis" autocomplete="off" />
+                </div>
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="ExpirationDate">Ngày hết hạn đăng kiểm (D) <span class="req">*</span></label>
+                    <input type="date" id="ExpirationDate" name="ExpirationDate" class="cms-quick-edit__input" value="@expDate" />
+                </div>
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="KlccWeight">E — KLCC xe tải / KL kéo theo (kg) <span class="req">*</span></label>
+                    <input type="text" id="KlccWeight" name="KlccWeight" class="cms-quick-edit__input currency"
+                           inputmode="numeric" placeholder="0" value="@(klcc > 0 ? klcc.ToString("N0") : "")" />
+                </div>
             </div>
-            <div class="form-group">
-                <label>Trọng lượng tối đa(Kg)<span>*</span></label>
-                <input type="text" id="VehicleWeightMax" class="currency" name="VehicleWeightMax" style="background: #d0d5dd;" disabled />
+        </section>
+
+        <section class="cms-insp-block cms-insp-block--trailer">
+            <h3 class="cms-insp-block__title">Thông tin Rơ mooc <span class="cms-insp-block__opt">(nếu có)</span></h3>
+            <div class="cms-insp-grid">
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="TrailerNumber">Biển số Rơ mooc</label>
+                    <input type="text" id="TrailerNumber" name="TrailerNumber" class="cms-quick-edit__input"
+                           placeholder="Để trống nếu không có" value="@trailerNo" autocomplete="off" />
+                </div>
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="TrailerWeight">G — KL bản thân Rơ mooc (kg)</label>
+                    <input type="text" id="TrailerWeight" name="TrailerWeight" class="cms-quick-edit__input currency"
+                           inputmode="numeric" placeholder="0" value="@(trailerW > 0 ? trailerW.ToString("N0") : "")" />
+                    <p class="cms-quick-edit__hint">Không có rơ mooc → để trống / 0</p>
+                </div>
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="TrailerChassisNumber">Số khung Rơ mooc (6 ký tự cuối)</label>
+                    <input type="text" id="TrailerChassisNumber" name="TrailerChassisNumber" class="cms-quick-edit__input"
+                           maxlength="6" placeholder="6 ký tự cuối" value="@trailerChassis" autocomplete="off" />
+                </div>
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="TrailerExpirationDate">Ngày hết hạn đăng kiểm Rơ mooc</label>
+                    <input type="date" id="TrailerExpirationDate" name="TrailerExpirationDate" class="cms-quick-edit__input" value="@trailerExp" />
+                </div>
             </div>
-            <!-- Số điện thoại -->
-            <div class="form-group">
-                <label>Ngày đăng kiểm<span>*</span></label>
-                <input type="date" id="InspectionDate" name="InspectionDate">
+        </section>
+
+        <section class="cms-insp-block cms-insp-block--calc">
+            <h3 class="cms-insp-block__title">Kết quả tính toán <span class="cms-insp-block__opt">(tự động)</span></h3>
+            <div class="cms-insp-grid">
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="VehicleWeight">J — Khối lượng chuyên chở (kg)</label>
+                    <input type="text" id="VehicleWeight" name="VehicleWeight" class="cms-quick-edit__input cms-insp-readonly currency"
+                           value="@(jWeight.ToString("N0"))" disabled />
+                    <p class="cms-quick-edit__hint">J = E − G nếu G ≠ 0, ngược lại J = E</p>
+                </div>
+                <div class="cms-quick-edit__field">
+                    <label class="cms-quick-edit__label" for="VehicleWeightMax">K — Khối lượng tối đa cho phép (kg)</label>
+                    <input type="text" id="VehicleWeightMax" name="VehicleWeightMax" class="cms-quick-edit__input cms-insp-readonly currency"
+                           value="@(kMax.ToString("N0"))" disabled />
+                    <p class="cms-quick-edit__hint">K = J × 1,097</p>
+                </div>
             </div>
+        </section>
+    </div>
 
-            <!-- Email -->
-            <div class="form-group">
-                <label>Ngày hết hạn đăng kiểm<span>*</span></label>
-                <input type="date" id="ExpirationDate" name="ExpirationDate">
-            </div>
-
-        </div>
-        <div class="actions">
-            <button class="cancel">Bỏ qua</button>
-            <button class="confirm" onclick="_inspection.OnSave()">Thêm mới</button>
-        </div>
-    }
-    else
-    {
-
-        <input type="hidden" id="Id" value="@Model.Id" />
-        <div class="form-grid">
-            <div class="form-group">
-                <label>Biển số xe <span>*</span></label>
-                <input type="text" style="background:#69696945" id="VehicleNumber" name="VehicleNumber" placeholder="Nhập tên menu" value="@Model.VehicleNumber" disabled>
-            </div>
-
-            <div class="form-group">
-                <label>Trọng lượng(Kg)<span>*</span></label>
-                <input class="currency" type="text" id="VehicleWeight" name="VehicleWeight" value="@(Model.VehicleWeight==null?0:((decimal)Model.VehicleWeight).ToString("N0"))" />
-            </div> 
-            <div class="form-group">
-                <label>Trọng lượng tối đa(Kg)<span>*</span></label>
-                <input class="currency" type="text" id="VehicleWeightMax" name="VehicleWeightMax" value="@(Model.VehicleWeightMax==null?(((double)Model.VehicleWeight)*1.1).ToString("N0"): ((decimal)Model.VehicleWeightMax).ToString("N0"))" style="background: #d0d5dd;" disabled />
-            </div>
-
-            <div class="form-group">
-                <label>Ngày đăng kiểm<span>*</span></label>
-                <input type="date" id="InspectionDate" name="InspectionDate" value="@Model.InspectionDate.Value.ToString("yyyy-MM-dd")">
-            </div>
-
-            <div class="form-group">
-                <label>Ngày hết hạn đăng kiểm<span>*</span></label>
-                <input type="date" id="ExpirationDate" name="ExpirationDate" value="@Model.ExpirationDate.Value.ToString("yyyy-MM-dd")">
-            </div>
-
-        </div>
-        <div class="actions">
-            <button class="cancel">Bỏ qua</button>
-            <button class="confirm" onclick="_inspection.OnSave()">Cập nhật</button>
-        </div>
-      
-    }
-
+    <div class="cms-quick-edit__actions">
+        <button type="button" class="cms-quick-edit__btn cms-quick-edit__btn--ghost cancel">Bỏ qua</button>
+        <button type="button" class="cms-quick-edit__btn cms-quick-edit__btn--primary confirm" onclick="_inspection.OnSave()">@(isNew ? "Thêm mới" : "Cập nhật")</button>
+    </div>
 </form>
 
 <script>
-    $('#VehicleNumber').on('input', function () {
-        let value = this.value
-                    .toUpperCase()                 // chuyển IN HOA
-                    .replace(/[^0-9A-Z\/]/g, '');  // chỉ giữ chữ, số, /
+    (function () {
+        var $box = $('#magnific-popup-small');
+        $box.addClass('is-insp-form');
+        $box.one('mfpClose.insp', function () { $box.removeClass('is-insp-form'); });
 
-        // Xóa dấu / thừa (//// → /)
-        value = value.replace(/\/+/g, '/');
-
-        this.value = value;
-    });
-    $('#VehicleWeight').on('input', function () {
-        var vehicleWeight = this.value
-        if (vehicleWeight != undefined && vehicleWeight != "") {
-            vehicleWeight = parseFloat(vehicleWeight.replaceAll(",","")) || 0;
-            var max = vehicleWeight * 1.1;
-
-            $('#VehicleWeightMax').val(max.toLocaleString('en-US'));
-        } else {
-            $('#VehicleWeightMax').val(0);
+        var WEIGHT_MAX_FACTOR = 1.097;
+        function parseKg(val) {
+            if (val == null || val === '') return 0;
+            return parseFloat(String(val).replace(/,/g, '')) || 0;
         }
-      
-    });
+        function recalcJK() {
+            var e = parseKg($('#KlccWeight').val());
+            var g = parseKg($('#TrailerWeight').val());
+            var j = g !== 0 ? (e - g) : e;
+            if (j < 0) j = 0;
+            var k = j * WEIGHT_MAX_FACTOR;
+            $('#VehicleWeight').val(Math.round(j).toLocaleString('en-US'));
+            $('#VehicleWeightMax').val(Math.round(k).toLocaleString('en-US'));
+        }
+        function syncInspectionDate() {
+            $('#InspectionDate').val($('#ExpirationDate').val() || '');
+        }
+        $('#VehicleNumber, #TrailerNumber').on('input', function () {
+            this.value = this.value.toUpperCase().replace(/[^0-9A-Z\/]/g, '').replace(/\/+/g, '/');
+        });
+        $('#ChassisNumber, #TrailerChassisNumber').on('input', function () {
+            var v = this.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+            if (v.length > 6) v = v.slice(-6);
+            this.value = v;
+        });
+        $('#KlccWeight, #TrailerWeight').on('input', recalcJK);
+        $('#ExpirationDate').on('change', syncInspectionDate);
+        syncInspectionDate();
+        recalcJK();
+        setTimeout(function () {
+            var $first = $('#VehicleNumber');
+            if ($first.length && !$first.is(':disabled')) {
+                $first.trigger('focus');
+            } else {
+                $('#ChassisNumber, #KlccWeight, #ExpirationDate').filter(':visible:enabled').first().trigger('focus');
+            }
+        }, 50);
+    })();
 </script>

@@ -217,18 +217,30 @@
         overflow-x: auto;
     }
 
+    .obd-table .data-table {
+        min-width: 100%;
+        width: max-content;
+    }
+
     .obd-table .data-table th {
         background: #f9fafb;
         color: var(--obd-text);
         font-weight: 600;
         padding: 9px 8px;
         text-align: center;
+        white-space: nowrap;
     }
 
     .obd-table .data-table td {
         padding: 9px 8px;
         text-align: center;
         color: var(--obd-text);
+        white-space: nowrap;
+    }
+
+    .obd-table .data-table td.obd-desc {
+        white-space: normal;
+        max-width: 280px;
     }
 
     .obd-table .data-table td.text-left {
@@ -318,10 +330,6 @@
         cursor: pointer;
     }
 
-    .obd-head__actions {
-        align-items: flex-start;
-    }
-
     .obd-import {
         display: flex;
         flex-direction: column;
@@ -337,8 +345,11 @@
     .obd-import__hint {
         font-size: 10px;
         color: var(--obd-muted);
-        max-width: 420px;
+        white-space: nowrap;
+        overflow-x: auto;
         text-align: right;
+        margin: -4px 0 10px;
+        line-height: 1.4;
     }
 
     .obd-filter__item input[type=date] {
@@ -409,64 +420,6 @@
         color: inherit;
         text-decoration: underline;
         cursor: pointer;
-    }
-
-    .obd-tour-spot {
-        position: fixed;
-        z-index: 10000;
-        border-radius: 6px;
-        box-shadow: 0 0 0 9999px rgba(17, 24, 39, .55);
-        outline: 2px solid var(--obd-primary);
-        pointer-events: none;
-        transition: all .2s ease;
-    }
-
-    .obd-tour-pop {
-        position: fixed;
-        z-index: 10001;
-        width: 320px;
-        padding: 14px 16px 12px;
-        border-radius: 8px;
-        background: #fff;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
-        font-size: 12px;
-        color: var(--obd-text);
-        transition: top .2s ease, left .2s ease;
-    }
-
-    .obd-tour-pop__title {
-        font-size: 13px;
-        font-weight: 700;
-        color: var(--obd-primary);
-        margin-bottom: 6px;
-    }
-
-    .obd-tour-pop__body {
-        line-height: 1.5;
-        margin-bottom: 12px;
-    }
-
-    .obd-tour-pop__foot {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .obd-tour-pop__step {
-        margin-right: auto;
-        font-size: 10px;
-        color: var(--obd-muted);
-    }
-
-    .obd-tour-pop__skip {
-        font-size: 11px;
-        color: var(--obd-muted);
-        cursor: pointer;
-        margin-right: 6px;
-    }
-
-    .obd-tour-pop__skip:hover {
-        text-decoration: underline;
     }
 
     .obd-table-toolbar {
@@ -615,20 +568,12 @@
             </div>
             <div>
                 <h2>Cấu hình OBD</h2>
-                <p>Quản lý Delivery (OBD) và Net Weight theo ngày / version</p>
+                <p>Quản lý Delivery (OBD) và dữ liệu SAP theo ngày / version</p>
             </div>
         </div>
         <div class="obd-head__actions">
             <div class="obd-import">
                 <div class="obd-import__buttons">
-                    <button type="button" class="obd-btn obd-btn--outline" id="btn_tour_obd" title="Xem lại hướng dẫn sử dụng">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                            <path d="M12 17h.01"></path>
-                        </svg>
-                        Hướng dẫn
-                    </button>
                     <button type="button" class="obd-btn obd-btn--primary" id="btn_import_obd">
                         <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -639,12 +584,12 @@
                     </button>
                     <input type="file" id="obd_import_file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;">
                 </div>
-                <div class="obd-import__hint">
-                    Chỉ nhận file .xlsx, tối đa @ViewBag.ImportMaxFileSizeMb MB / @(((int)ViewBag.ImportMaxRows).ToString("N0")) dòng.
-                    Hàng 1 là tiêu đề cột: <b>Delivery</b>, <b>Net Weight</b>. Mỗi lần import tạo một version mới.
-                </div>
             </div>
         </div>
+    </div>
+    <div class="obd-import__hint">
+        Chỉ nhận file .xlsx, tối đa @ViewBag.ImportMaxFileSizeMb MB / @(((int)ViewBag.ImportMaxRows).ToString("N0")) dòng.
+        Hàng 1 là tiêu đề cột. Mỗi lần import tạo một version mới.
     </div>
 
     <div class="obd-errors" id="obd_import_errors">
@@ -667,7 +612,7 @@
             </div>
         </div>
         <div class="obd-filter__item">
-            <label for="obd_loading_date">Loading Date</label>
+            <label for="obd_loading_date">Ngày nghiệp vụ</label>
             <input type="date" id="obd_loading_date" value="@ViewBag.BusinessDate" data-business-date="@ViewBag.BusinessDate">
         </div>
         <div class="obd-filter__item">
@@ -745,5 +690,5 @@
 </main>
 
 @section scripts {
-    <script type="text/javascript" src="~/modules/obdsetting.js?v=7"></script>
+    <script type="text/javascript" src="~/modules/obdsetting.js?v=10"></script>
 }

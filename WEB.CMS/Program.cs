@@ -9,7 +9,11 @@ using WEB.CMS.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<PageTitleFilter>();
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.AddService<PageTitleFilter>();
+});
 builder.Services.AddSession();
 builder.Services.Configure<FormOptions>(options =>
 {
@@ -50,6 +54,7 @@ builder.Services.AddSingleton<IObdConfigRepository, ObdConfigRepository>();
 builder.Services.AddSingleton<RedisConn>();
 builder.Services.AddSingleton<RegistrationImportService>();
 builder.Services.AddSingleton<RegistrationRecoveryService>();
+builder.Services.AddSingleton<PlateAudioGuardService>();
 builder.Services.AddHostedService<RedisSubscriberService>();
 builder.Services.AddSingleton<ManagementUser>();
 // Add SignalR với cấu hình KeepAlive
@@ -78,6 +83,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapControllers();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");

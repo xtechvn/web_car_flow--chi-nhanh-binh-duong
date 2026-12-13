@@ -4,6 +4,177 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-10-29 – Listing đăng kiểm: dòng mới lên đầu, highlight, phân trang
+
+- Import/thêm mới/sửa: biển vừa thao tác lên đầu trang 1, nền xanh nhạt + tag `Mới`
+- Bỏ scroll dọc cố định 400px; bảng giãn theo trang
+- Phân trang 20/50/100
+
+---
+
+## 2026-10-28 – Đăng kiểm: Excel import/export + hệ số trọng lượng tối đa
+
+**Mục đích:** Xuất/nhập Excel đăng kiểm; cấu hình hệ số `VehicleWeightMax = VehicleWeight × hệ số` (mặc định 1.1).
+
+**Excel**
+
+- Header bắt buộc (tiếng Việt không dấu): `STT`, `bien-so-xe`, `ngay-dang-kiem`, `ngay-het-han-dang-kiem`, `trong-luong-xe-theo-dang-kiem-kg`
+- File sai cột → báo lỗi + hướng dẫn / nút **Tải mẫu Excel**
+- Biển số đã có → cập nhật (replace) và hiện alert các biển được cập nhật
+- Ngày `dd/MM/yyyy`; trọng lượng tối đa tính theo hệ số lúc import
+
+**Hệ số:** Cấu hình `/Configuration` (`AllCode.Type = VEHICLE_WEIGHT_MAX_RATIO`, Description = `1.1`). Chỉ áp dụng thêm mới / sửa / import, không tính lại dữ liệu cũ.
+
+**SQL:** `Scripts/seed_vehicle_weight_max_ratio.sql` (CMS tự seed nếu thiếu).
+
+---
+
+## 2026-10-28 – upload-audio trả location_type + location_name
+
+**Mục đích:** Cùng endpoint `https://be.cargillbinhduong.vn/api/vehicleaudio/upload-audio` cho nhiều chi nhánh; n8n cần biết file thuộc nhà máy nào.
+
+**Sửa:** `VehicleAudioController.UploadAudio` / `GetListNoAudio` thêm `location_type`, `location_name`.
+
+| `location_type` | `location_name` |
+|---|---|
+| 0 / 1 | `Ha_Nam` |
+| 2 | `Long_An` |
+| 3 | `Binh_Dinh` |
+| 4 | `Binh_Duong` |
+
+Response mẫu: `{ "status": 0, "url": "...mp3", "booking_id": 9066, "location_type": 3, "location_name": "Binh_Dinh" }`
+
+---
+
+## 2026-10-28 – location_type 3 = Bình Định (Cargill_BinhDinh)
+
+**Mục đích:** n8n `LocationType=3` là nhà máy **Bình Định**, không phải Bình Dương. Booking 9063 (`30E45333`) nằm trên `Cargill_BinhDinh`.
+
+**Sửa**
+
+| File | Thay đổi |
+|---|---|
+| `appsettings.json` | `ConnectionString` Bình Dương (`10.0.101.9`); `ConnectionString3` → `Cargill_BinhDinh` |
+| `Common/BranchConnectionResolver.cs` | 0/1 Hà Nam, 2 Long An, **3 Bình Định**, 4 Bình Dương |
+| `Entities/ConfigModels/DataBaseConfig.cs` | Comment đúng catalog |
+| `Controllers/API/VehicleAudioController.cs` | Tên chi nhánh trong 404 |
+
+**n8n:** `LocationType=3` + `booking_id=9063` → DB Bình Định. Audio CMS Bình Dương dùng `LocationType=4`.
+
+---
+
+## 2026-10-28 – 404 upload-audio: báo booking đang ở chi nhánh nào
+
+**Mục đích:** n8n gửi `booking_id=9063` + `location_type=3` — 9063 không có trên Bình Dương (max Id ~8091), có trên Long An và Hà Nam. 404 ghi `found_in` để khỏi đoán.
+
+**Sửa:** `VehicleAudioController.UploadAudio` — khi không thấy trên DB đang chọn, dò 2 chi nhánh còn lại.
+
+**n8n:** `LocationType` phải lấy từ message queue (1 Hà Nam / 2 Long An / 3 Bình Dương), **không hard-code 3** cho mọi job.
+
+---
+
+## 2026-10-28 – LocationType 3 = Bình Dương trên API CMS
+
+**Mục đích:** n8n chuyển URL sang `https://be.cargillbinhduong.vn`. `3` là nhà máy Bình Dương (`Cargill_BinhDuong_v2`). Bổ sung key + endpoint cho đủ luồng TTS.
+
+**Sửa**
+
+| File | Thay đổi |
+|---|---|
+| `appsettings.json` | Thêm `ConnectionString3` (cùng catalog Bình Dương) |
+| `Entities/ConfigModels/DataBaseConfig.cs` | Property `ConnectionString3` |
+| `Common/BranchConnectionResolver.cs` | 0/1 Hà Nam, 2 Long An, **3 Bình Dương** |
+| `Controllers/API/VehicleAudioController.cs` | `GetListNoAudio` (query `LocationType` / `location_type`, mặc định 3) |
+
+**n8n (host Bình Dương)**
+
+| Field | Giá trị |
+|---|---|
+| 0 / 1 | Hà Nam |
+| 2 | Long An |
+| **3** | **Bình Dương** |
+
+- `POST /api/vehicleaudio/upload-audio` form `booking_id`, `file`, `LocationType=3`
+- `GET /api/vehicleaudio/GetListNoAudio?LocationType=3`
+
+**Lưu ý:** Publish `Web.Cargill.CMS.dll` + merge `ConnectionString3` vào appsettings server, recycle IIS.
+
+---
+
+## 2026-10-28 – upload-audio nhận LocationType = 3
+
+**Mục đích:** n8n gửi field `LocationType` (PascalCase) thì ASP.NET không bind vào `location_type` → mặc định sai DB → 404 Không tìm thấy booking.
+
+**Sửa**
+
+| File | Thay đổi |
+|---|---|
+| `Controllers/API/VehicleAudioController.cs` | Đọc `LocationType` / `locationType` / `location_type` (form + query); 404 trả kèm booking_id + location_type |
+| `Common/BranchConnectionResolver.cs` | Case 3 rõ; fallback `ConnectionString3` / `ConnectionString_binhduong` |
+
+**n8n:** form-data `LocationType=3` hoặc `location_type=3` đều vào DB Bình Dương.
+
+**Lưu ý:** Publish `Web.Cargill.CMS.dll`. API Hà Nam (`Web.Cargill.Api`) sửa cùng logic — publish DLL + đảm bảo server có `ConnectionString3` hoặc `ConnectionString_binhduong`.
+
+---
+
+## 2026-10-27 – upload-audio: không SELECT cột chỉ có trên DB Bình Dương
+
+**Mục đích:** Production Long An/Hà Nam lỗi `Invalid column name CSNotes, DiffClassify, GoodsType, Rank, VehicleWeightIn, VehicleWeightOut` vì EF load full entity CMS.
+
+**Sửa:** `VehicleAudioController.UploadAudio` — `Select` Id/VehicleNumber/RecordNumber; `UPDATE AudioPath` bằng SQL parameterized (EF 6 không có `ExecuteUpdateAsync`); insert `VehicleAudio` như cũ.
+
+**Lưu ý:** Publish lại `Web.Cargill.CMS.dll`. Không cần SQL.
+
+---
+
+## 2026-10-27 – upload-audio CMS: chọn DB theo location_type (thay API Hà Nam)
+
+**Mục đích:** n8n TTS bỏ `api-cargillhanam.../upload-audio` (CDN static-image chết). Gọi CMS Bình Dương `POST /api/vehicleaudio/upload-audio` với `location_type` để ghi `AudioPath` đúng DB chi nhánh. File lưu local `wwwroot/uploads/audio`.
+
+**Không** nhét vào `/api/registration-queue/receive` (đăng ký xe, JSON, Site lock).
+
+**Sửa / thêm**
+
+| File | Thay đổi |
+|---|---|
+| `Common/BranchConnectionResolver.cs` | Hàm chung: 0/1 → `ConnectionString1` (Hà Nam), 2 → `ConnectionString2` (Long An), 3 → `ConnectionString` (Bình Dương) |
+| `Controllers/API/VehicleAudioController.cs` | Form thêm `location_type` (mặc định 3) |
+| `Entities/ConfigModels/DataBaseConfig.cs` | `ConnectionString1`, `ConnectionString2` |
+| `appsettings.json` | Hai connection Hà Nam / Long An; **không** đổi `ConnectionString` CMS |
+
+**n8n:** URL `https://be.cargillbinhduong.vn/api/vehicleaudio/upload-audio`; field `file` (không `file.mp3`); `location_type` 1/2/3.
+
+**Lưu ý production:** merge 2 key vào `appsettings.json` đang chạy, không đè cả file. Recycle IIS. `wwwroot/uploads` ghi được.
+
+---
+
+## 2026-10-26 – Tắt log Telegram đo thời gian UpdateVehicleInspection
+
+**Mục đích:** Log `UpdateVehicleInspection - VehicleInspectionDAL time: N` không phải lỗi, chỉ đo mili-giây mỗi lần cập nhật xe. Mỗi thao tác CMS (gọi máng, cân, đổi trạng thái) spam group Telegram.
+
+**Sửa:** `DAL/VehicleInspectionDAL.cs` — bỏ `Stopwatch` + `InsertLogTelegram` sau SP update. Catch exception vẫn gửi Telegram như cũ.
+
+**Lưu ý:** Restart WEB.CMS.
+
+---
+
+## 2026-10-26 – Báo cáo: không crash khi SP thống kê không trả dòng
+
+**Mục đích:** `GetTotalWeightByWeightGroup` (và 2 API biểu đồ cùng kiểu) ném `ArgumentNullException` khi DAL trả `null` vì không có dữ liệu / SP lỗi. Ngày không có xe thì chart nhận mảng rỗng, `isSuccess = true`.
+
+**Sửa**
+
+| File | Thay đổi |
+|---|---|
+| `Controllers/SummaryReportController.cs` | `?? new List<>()` trước `Select` cho WeightGroup, TroughType, ByHour |
+| `DAL/VehicleInspectionDAL.cs` | 3 hàm thống kê trả list rỗng thay vì `null` |
+| `Repositories/VehicleInspectionRepository.cs` | Catch cũng trả list rỗng |
+
+**Lưu ý:** Restart WEB.CMS. Không cần SQL. Mở `/SummaryReport` chọn ngày không có dữ liệu: API không còn báo Telegram NullException.
+
+---
+
 ## 2026-10-17 – WeighedInput: multi-SKU Hàng xá + cột đúng wireframe
 
 **Mục đích:** Chọn **Hàng xá** → nhập nhiều SKU (cân nặng thực tế) trên 1 dòng xe; thêm/xóa SKU; lưu DB. Sắp cột theo wireframe (13 cột).

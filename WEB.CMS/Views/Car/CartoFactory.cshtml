@@ -1,5 +1,6 @@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "B1 Xe đến";
     var cutoffTime = ViewBag.CutoffTime as string ?? "17:55";
 }
 <script>
@@ -27,7 +28,155 @@
         0%, 100% { opacity: 1; }
         50% { opacity: 0.25; }
     }
-    #magnific-popup-large.reg-recovery-popup { width: 95vw; max-width: 1200px; }
+    /* Đồng bộ style lightbox nhỏ (cms-quick-edit / cập nhật biển số) */
+    #magnific-popup-large.reg-recovery-popup {
+        width: 95vw;
+        max-width: 1100px;
+        margin: 40px auto;
+        border-radius: 14px;
+        box-shadow: 0 20px 48px rgba(16, 24, 40, 0.18);
+        overflow: hidden;
+        background: #fff;
+    }
+    #magnific-popup-large.reg-recovery-popup .content_lightbox {
+        padding: 0;
+    }
+    #magnific-popup-large.reg-recovery-popup .title-popup.magnific-title {
+        display: none; /* title nằm trong partial — giống cms-quick-edit */
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__title {
+        margin: 0;
+        padding: 16px 48px 14px 20px;
+        border-bottom: 1px solid #e5e7eb;
+        font-family: Inter, system-ui, sans-serif;
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1.35;
+        color: #101828;
+        background: #fff;
+    }
+    #magnific-popup-large.reg-recovery-popup .mfp-close {
+        top: 8px;
+        right: 8px;
+        width: 36px;
+        height: 36px;
+        line-height: 36px;
+        font-size: 24px;
+        color: #667085;
+        opacity: 1;
+        background: transparent;
+    }
+    #magnific-popup-large.reg-recovery-popup .mfp-close:hover {
+        color: #101828;
+        background: #f2f4f7;
+        border-radius: 8px;
+    }
+    #magnific-popup-large.reg-recovery-popup .magnific-body {
+        padding: 0;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery {
+        font-size: 13px;
+        color: #111827;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__body {
+        padding: 16px 20px 12px;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__info {
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        background: #f9fafb;
+        color: #344054;
+        line-height: 1.45;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__info strong {
+        color: #101828;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__hint {
+        margin-top: 6px;
+        font-size: 12px;
+        color: #667085;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__table {
+        border: 1px solid #eaecf0;
+        border-radius: 8px;
+        overflow: auto;
+        max-height: 420px;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__table table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__table th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #f9fafb;
+        font-weight: 600;
+        padding: 9px 8px;
+        text-align: center;
+        border-bottom: 1px solid #eaecf0;
+        white-space: nowrap;
+        color: #344054;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__table td {
+        padding: 9px 8px;
+        text-align: center;
+        border-bottom: 1px solid #f2f4f7;
+        vertical-align: middle;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__table td.text-left {
+        text-align: left;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__empty {
+        padding: 28px 16px;
+        text-align: center;
+        color: #667085;
+    }
+    #magnific-popup-large.reg-recovery-popup .reg-recovery__actions.cms-quick-edit__actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        padding: 14px 20px 18px;
+        border-top: 1px solid #eaecf0;
+        background: #f9fafb;
+    }
+    #magnific-popup-large.reg-recovery-popup .cms-quick-edit__btn {
+        appearance: none;
+        border: none;
+        cursor: pointer;
+        min-width: 108px;
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 8px;
+        font-family: Inter, system-ui, sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 40px;
+    }
+    #magnific-popup-large.reg-recovery-popup .cms-quick-edit__btn:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+    #magnific-popup-large.reg-recovery-popup .cms-quick-edit__btn--ghost {
+        background: #fff;
+        color: #475467;
+        box-shadow: inset 0 0 0 1px #d0d5dd;
+    }
+    #magnific-popup-large.reg-recovery-popup .cms-quick-edit__btn--ghost:hover {
+        background: #f2f4f7;
+    }
+    #magnific-popup-large.reg-recovery-popup .cms-quick-edit__btn--primary {
+        min-width: 168px;
+        background: #638c1c;
+        color: #fff;
+    }
+    #magnific-popup-large.reg-recovery-popup .cms-quick-edit__btn--primary:hover:not(:disabled) {
+        background: #547714;
+    }
 </style>
 
 <main class="main-section cms-page">
@@ -94,7 +243,7 @@
 </main>
 
 @section scripts {
-    <script src="~/modules/obd-token.js?v=1" asp-append-version="true"></script>
-    <script src="~/modules/cartofactory.js?v=39" asp-append-version="true"></script>
-    <script src="~/modules/registrationRecovery.js" asp-append-version="true"></script>
+    <script src="~/modules/inspection-realtime.js?v=1" asp-append-version="true"></script>
+    <script src="~/modules/cartofactory.js?v=53" asp-append-version="true"></script>
+    <script src="~/modules/registrationRecovery.js?v=70" asp-append-version="true"></script>
 }

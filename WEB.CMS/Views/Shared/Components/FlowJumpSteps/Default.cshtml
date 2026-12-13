@@ -1,0 +1,47 @@
+@{
+    var path = (ViewData["CurrentPath"] as string ?? "").Trim().TrimEnd('/');
+    bool IsCurrent(string link) =>
+        string.Equals(link.TrimEnd('/'), path, StringComparison.OrdinalIgnoreCase);
+}
+<nav class="flow-jump" aria-label="Chuyển bước B2 / B4 / B6">
+    <a class="flow-jump__btn @(IsCurrent("/Car/ProcessingIsLoading") ? "is-current" : "")"
+       href="/Car/ProcessingIsLoading"
+       title="B2. Đăng tải">
+        <span class="flow-jump__icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M8 7l4-4 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+        </span>
+        <span class="flow-jump__text">B2. Đăng tải</span>
+    </a>
+    <span class="flow-jump__sep" aria-hidden="true">&gt;</span>
+    <a class="flow-jump__btn @(IsCurrent("/Car/WeighedInput") ? "is-current" : "")"
+       href="/Car/WeighedInput"
+       title="B4. Cân vào">
+        <span class="flow-jump__icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M12 3v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M5 10h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path d="M7 10l-2 9h14l-2-9" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                <circle cx="12" cy="7" r="1.5" fill="currentColor"/>
+            </svg>
+        </span>
+        <span class="flow-jump__text">B4. Cân vào</span>
+    </a>
+    <span class="flow-jump__sep" aria-hidden="true">&gt;</span>
+    <a class="flow-jump__btn @(IsCurrent("/ListCar/ListVehicles") ? "is-current" : "")"
+       href="/ListCar/ListVehicles"
+       title="B6. Cân ra">
+        <span class="flow-jump__icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M3 16V8a1 1 0 0 1 1-1h9v9H3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M13 11h4l3 3v2h-7v-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                <circle cx="7" cy="17.5" r="1.8" stroke="currentColor" stroke-width="2"/>
+                <circle cx="17" cy="17.5" r="1.8" stroke="currentColor" stroke-width="2"/>
+            </svg>
+        </span>
+        <span class="flow-jump__text">B6. Cân ra</span>
+    </a>
+</nav>

@@ -37,11 +37,6 @@ $(document).ready(function () {
                 .appendTo($ul);
         });
 
-        const $actions = $('<div class="actions"></div>');
-        $('<button class="cancel">Bỏ qua</button>').appendTo($actions);
-        $('<button class="confirm">Xác nhận</button>').appendTo($actions);
-        $menu.append($actions);
-        
         // --- 🔧 Tính toán vị trí Absolute Portal ---
         $menu.css({
             position: 'absolute',
@@ -97,56 +92,36 @@ $(document).ready(function () {
         e.stopPropagation();
         $(this).closest('ul').find('li').removeClass('active');
         $(this).addClass('active');
-    });
-
-    $(document).on('click', '.dropdown-menu .actions .cancel', function (e) {
-        e.stopPropagation();
-        closeMenu();
-    });
-
-    $(document).on('click', '.dropdown-menu .actions .confirm', function (e) {
-        e.stopPropagation();
         if ($menu && $currentBtn) {
-            const $active = $menu.find('li.active');
-            if ($active.length) {
-                const text = $active.text();
-                const val_TT = $active.attr('data-value');
-                const $row = $currentBtn.closest('tr');
-                let id_row = 0;
-                if ($row.length) {
-                    const classAttr = $row.attr('class');
-                    const match = classAttr.match(/CartoFactory_(\d+)/);
-                    if (match && match[1]) {
-                        id_row = match[1];
-                    }
+            const $active = $(this);
+            const val_TT = $active.attr('data-value');
+            const $row = $currentBtn.closest('tr');
+            let id_row = 0;
+            if ($row.length) {
+                const classAttr = $row.attr('class');
+                const match = classAttr.match(/CartoFactory_(\d+)/);
+                if (match && match[1]) {
+                    id_row = match[1];
                 }
-                var bv_Note = $row.find(".BV_Note").val();
-                const cls = $active.attr('class').split(/\s+/)
-                    .filter(c => c !== 'active')[0] || '';
-
-                var type = $currentBtn.attr('data-type');
-               
-                $.ajax({
-                    url: "/Car/UpdateRegisteredVehicle",
-                    type: "post",
-                    data: { id: id_row, status: val_TT, note: bv_Note },
-                    success: function (result) {
-                        status_type = result.status;
-                        if (result.status == 0) {
-                            _msgalert.success(result.msg)
-                            setTimeout(() => {
-                                window.location.reload();
-                            }, 1000);
-                        } 
-                    },
-                    error: function (XMLHttpRequest, textStatus, errorThrown) {
-                        console.log("Status: " + textStatus);
-                    }
-                });
-                
-
-
             }
+            var bv_Note = $row.find(".BV_Note").val();
+            $.ajax({
+                url: "/Car/UpdateRegisteredVehicle",
+                type: "post",
+                data: { id: id_row, status: val_TT, note: bv_Note },
+                success: function (result) {
+                    status_type = result.status;
+                    if (result.status == 0) {
+                        _msgalert.success(result.msg)
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 1000);
+                    }
+                },
+                error: function (XMLHttpRequest, textStatus, errorThrown) {
+                    console.log("Status: " + textStatus);
+                }
+            });
         }
         closeMenu();
     });
@@ -197,11 +172,13 @@ $(document).ready(function () {
                 break;
 
         }
+        var g = item.goodsType != null ? item.goodsType : item.GoodsType;
+        var goodsLabel = (g === 1 || g === '1') ? 'Hàng xá' : (g === 0 || g === '0') ? 'Hàng bao' : '';
         return `
         <tr class="CartoFactory_${item.id}" data-queue="${item.createTime}" >
             <td class="pin pin-stt">${item.queueNumber}</td>
             <td class="pin pin-time">${item.createTime}</td>
-            <td class="pin pin-plate"><b>${item.plateNumber}</b></td>
+            <td class="pin pin-plate em-plate"><b>${item.plateNumber}</b></td>
             <td class="name-td text-left">${item.name}</td>
             <td>
                 <div>${item.gplx}</div>
@@ -216,6 +193,7 @@ $(document).ready(function () {
                     <button class="dropdown-toggle " data-options='${jsonString}'>Blank</button>
                 </div>
             </td>
+            <td>${goodsLabel}</td>
         </tr>`;
     }
 
@@ -245,10 +223,14 @@ $(document).ready(function () {
         .then(() => console.log("✅ SignalR connected"))
         .catch(err => console.error(err));
     // Nhận data mới từ server
+    // FE đăng ký sau cut-off → danh sách xe đăng ký: append realtime (không F5)
     connection.off("ReceiveRegistration_DK");
     connection.on("ReceiveRegistration_DK", function (item) {
         const tbody = document.getElementById("dataBody-1");
         if (!tbody) return;
+        if (item.id) {
+            $('.CartoFactory_' + item.id).remove();
+        }
         tbody.insertAdjacentHTML("beforeend", renderRow(item));
         sortRegisteredTable();
     });

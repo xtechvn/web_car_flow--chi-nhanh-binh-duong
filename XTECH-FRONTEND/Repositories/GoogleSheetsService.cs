@@ -361,7 +361,7 @@ namespace XTECH_FRONTEND.Repositories
                 {
                     var headers = new List<IList<object>>
                     {
-                        new List<object> { "Tên khách hàng(Trại hoặc đại lý)", "Biển số xe đăng ký", "Số GPLX(3 số cuối giấy phép lái xe)", "Trọng tải xe", "Số điện thoại tài xế", "Số thứ tự", "Ngày giờ đăng ký", "Trạng thái gửi Zalo", "Hoàn hảo/Trại" }
+                        new List<object> { "Mã số khách hàng", "Biển số xe đăng ký", "Số GPLX(3 số cuối giấy phép lái xe)", "Trọng tải xe", "Số điện thoại tài xế", "Số thứ tự", "Ngày giờ đăng ký", "Trạng thái gửi Zalo", "Hoàn hảo/Trại" }
                     };
 
                     var valueRange = new ValueRange { Values = headers };

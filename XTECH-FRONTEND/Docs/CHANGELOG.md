@@ -4,6 +4,21 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-10-28 – LocationType 4 = Bình Dương (3 là Bình Định)
+
+**Mục đích:** n8n/API dùng `LocationType=3` cho `Cargill_BinhDinh`. FE Bình Dương đổi thành 4 để TTS không ghi nhầm DB Bình Định.
+
+**Sửa**
+
+| File | Thay đổi |
+|---|---|
+| `appsettings.json` | `Registration:LocationType` 3 → **4** |
+| `Services/Registration/RegistrationOptions.cs` | Default 4 |
+
+**Lưu ý:** Queue message đăng ký Bình Dương gửi `LocationType=4`. CMS `BranchConnectionResolver` case 4 = `ConnectionString` (`Cargill_BinhDuong_v2`).
+
+---
+
 ## 2026-10-17 – Fallback cấp số thứ tự khi Redis lỗi (Mongo)
 
 **Mục đích:** Tắt Redis vẫn đăng ký được; bật lại Redis thì số tiếp tục từ max đã cấp (không trùng/nhảy lùi).

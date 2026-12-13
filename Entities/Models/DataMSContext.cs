@@ -99,6 +99,18 @@ namespace Entities.Models
                 entity.Property(e => e.VehicleWeight).HasColumnType("decimal(10, 2)");
 
                 entity.Property(e => e.VehicleWeightMax).HasColumnType("decimal(10, 2)");
+
+                entity.Property(e => e.ChassisNumber).HasMaxLength(20);
+
+                entity.Property(e => e.TrailerNumber).HasMaxLength(50);
+
+                entity.Property(e => e.TrailerWeight).HasColumnType("decimal(18, 2)");
+
+                entity.Property(e => e.KlccWeight).HasColumnType("decimal(18, 2)");
+
+                entity.Property(e => e.TrailerChassisNumber).HasMaxLength(20);
+
+                entity.Property(e => e.TrailerExpirationDate).HasColumnType("datetime");
             });
 
             modelBuilder.Entity<Menu>(entity =>
@@ -293,11 +305,17 @@ namespace Entities.Models
 
                 entity.Property(e => e.AudioPath).HasMaxLength(500);
 
+                entity.Property(e => e.AudioPathMang).HasMaxLength(500);
+
                 entity.Property(e => e.CreatedDate).HasColumnType("datetime");
 
                 entity.Property(e => e.CSNotes)
                     .HasMaxLength(500)
                     .HasColumnName("CSNotes");
+
+                entity.Property(e => e.CSInternalNotes)
+                    .HasMaxLength(500)
+                    .HasColumnName("CSInternalNotes");
 
                 entity.Property(e => e.CustomerName).HasMaxLength(500);
 

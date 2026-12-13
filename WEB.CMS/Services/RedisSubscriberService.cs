@@ -31,11 +31,21 @@ namespace WEB.CMS.Services
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             _redisService.Connect();
-            LogHelper.InsertLogTelegram("RedisSubscriberService - ExecuteAsync: đã kết nối");
+
+            // Phải khớp RegistrationConsumer:RealtimeChannel / RealtimeChannelRegistered (publish từ RegistrationImportService).
+            string factoryChannel = _configuration["RegistrationConsumer:RealtimeChannel"]
+                                    ?? "Add_ReceiveRegistration_BinhDuong";
+            string registeredChannel = _configuration["RegistrationConsumer:RealtimeChannelRegistered"]
+                                       ?? (factoryChannel.EndsWith("_DK", StringComparison.Ordinal)
+                                           ? factoryChannel
+                                           : factoryChannel + "_DK");
+
+            LogHelper.InsertLogTelegram(
+                $"RedisSubscriberService - ExecuteAsync: đã kết nối; listen [{factoryChannel}] + [{registeredChannel}]");
 
             // CartoFactory (xe đến nhà máy): chỉ nhận xe đăng ký TRƯỚC cut-off hôm nay.
             // Nếu publisher cũ vẫn đẩy nhầm sau cut-off → chuyển sang kênh RegisteredVehicle.
-            await _redisService.SubscribeAsync("Add_ReceiveRegistration_BinhDinh", async (RegistrationRecord record) =>
+            await _redisService.SubscribeAsync(factoryChannel, async (RegistrationRecord record) =>
             {
                 await EnrichRecordAsync(record);
                 if (await IsAfterTodayCutoffAsync(record.RegistrationTime))
@@ -52,7 +62,7 @@ namespace WEB.CMS.Services
             });
 
             // RegisteredVehicle (xe đăng ký online sau cut-off)
-            await _redisService.SubscribeAsync("Add_ReceiveRegistration_BinhDinh_DK", async (RegistrationRecord record) =>
+            await _redisService.SubscribeAsync(registeredChannel, async (RegistrationRecord record) =>
             {
                 await EnrichRecordAsync(record);
                 await _hubContext.Clients.All.SendAsync("ReceiveRegistration_DK", record);

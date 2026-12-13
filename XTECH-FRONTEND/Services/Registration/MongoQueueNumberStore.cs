@@ -20,15 +20,14 @@ namespace XTECH_FRONTEND.Services.Registration
 
         public MongoQueueNumberStore(
             IConfiguration configuration,
+            IMongoClient mongoClient,
             IOptions<RegistrationOptions> options,
             ILogger<MongoQueueNumberStore> logger)
         {
             _options = options.Value;
             _logger = logger;
-            var url = "mongodb://" + configuration["MongoServer:user"] + ":" + configuration["MongoServer:pwd"]
-                      + "@" + configuration["MongoServer:Host"] + ":" + configuration["MongoServer:Port"];
-            var client = new MongoClient(url);
-            _db = client.GetDatabase(configuration["MongoServer:catalog_log"]);
+            // Dùng chung 1 MongoClient singleton với MongoService (giữ pool ấm)
+            _db = mongoClient.GetDatabase(configuration["MongoServer:catalog_log"]);
             _registrationCollection = configuration["MongoServer:Data_Car"] ?? "Data_Car_Binh_Duong";
         }
 

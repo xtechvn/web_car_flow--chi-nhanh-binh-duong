@@ -11,7 +11,7 @@ namespace XTECH_FRONTEND.Services.Registration
         public string Site { get; set; } = "BINH_DUONG";
 
         /// <summary>LocationType gửi kèm message để consumer phân biệt nhà máy.</summary>
-        public int LocationType { get; set; } = 3;
+        public int LocationType { get; set; } = 4;
 
         /// <summary>Số phút khóa không cho cùng 1 biển số đăng ký lại.</summary>
         public int LockMinutes { get; set; } = 15;

@@ -1,4 +1,4 @@
-﻿// form validate extension method
+// form validate extension method
 jQuery.validator.addMethod("valueNotEquals", function (value, element, arg) {
     return arg !== value;
 }, "Value must not equal arg.");
@@ -428,6 +428,12 @@ var _magnific = {
 
     OpenSmallPopup: function (title, url, param) {
         let elPopup = $('#magnific-popup-small');
+        // Chỉ form đăng kiểm giữ width rộng; popup nhỏ khác reset về mặc định
+        if (url && String(url).indexOf('/Inspection/AddOrUpdate') >= 0) {
+            elPopup.addClass('is-insp-form');
+        } else {
+            elPopup.removeClass('is-insp-form');
+        }
         let elTitle = elPopup.find('.magnific-title');
         let elBody = elPopup.find('.magnific-body');
         elTitle.html(title);

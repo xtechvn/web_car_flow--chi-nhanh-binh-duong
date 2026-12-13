@@ -22,11 +22,13 @@
         }
 
     .code-input {
-        width: 30%;
+        display: none;
     }
 
     .name-input {
-        width: 55%;
+        flex: 1;
+        width: 100%;
+        min-width: 0;
     }
 
     .btn-remove {
@@ -51,12 +53,11 @@
             <form id="carRegistrationForm">
                 <input type="hidden" id="timedow" name="timedow" style="display:none">
                 <div class="form-group table_name">
-                    <label for="name">Tên khách hàng(Trại hoặc đại lý)<span style="color:red">*</span></label>
+                    <label for="name">Mã số khách hàng<span style="color:red">*</span></label>
                     <div id="customerRows">
                         <!-- Row mặc định -->
                         <div class="customer-row">
-                            <input type="text" name="code[]" class="code-input" placeholder="Nhập mã code" required>
-                            <input type="text" name="name[]" class="name-input" placeholder="Nhập tên khách hàng" required>
+                            <input type="text" name="name[]" class="name-input" placeholder="Nhập mã code - tên khách hàng" required>
 
                             <button type="button" class="btn-remove fa fa-trash-o" onclick="removeRow(this)" style="display:none">
                                 X
@@ -74,9 +75,9 @@
                            required>
                 </div>
                 <div class="form-group">
-                    <label for="GPLX">Tên lái xe  <span style="color:red">*</span></label>
+                    <label for="GPLX">Tên lái xe</label>
                     <input type="text" id="GPLX" name="GPLX"
-                           placeholder="Nhập câu trả lời của bạn" required>
+                           placeholder="Nhập câu trả lời của bạn">
                 </div>
                 <div class="form-group" style="display:none">
                     <label for="referee">Khối lượng hàng chuyên chở cho phép(CCD: 6500 Kg) <span style="color:red">*</span></label>
@@ -84,11 +85,9 @@
                            placeholder="Nhập câu trả lời của bạn" required>
                 </div>
                 <div class="form-group">
-                    <label for="phoneNumber">Số điện thoại tài xế <span style="color:red">*</span></label>
+                    <label for="phoneNumber">Số điện thoại tài xế</label>
                     <input type="tel" id="phoneNumber" name="phoneNumber"
-                           placeholder="VD: 0987654321"
-                           pattern="[0-9]{10,11}"
-                           required>
+                           placeholder="VD: 0987654321">
                 </div>
                 <div class="form-group">
                     <label for="phoneNumber">Ghi chú </label>
@@ -359,13 +358,11 @@
             var name = '';
 
             rows.forEach((row, index) => {
-                const code = row.querySelector('.code-input').value.trim();
                 const customerName = row.querySelector('.name-input').value.trim();
-
-                if (code && customerName) {
-                    name += customerName + ' - ' + code;
+                if (customerName) {
+                    name += customerName;
                     if (index < rows.length - 1) {
-                        name += '\r\n'; // phân cách nhiều dòng
+                        name += '\r\n';
                     }
                 }
             });
@@ -377,9 +374,10 @@
             const Camp = document.getElementById('Camp').value.trim();
             const timedow = $('#timedow').val();
 
-            // Basic validation
-            if (!plateNumber || !phoneNumber || !referee || !GPLX || !name) {
-                showError('Vui lòng nhập đầy đủ thông tin!');
+            if (!plateNumber || !name) {
+                showError('Vui lòng nhập tên khách hàng và biển số xe!');
+                showLoading(false);
+                isSubmitting = false;
                 return;
             }
 
@@ -637,8 +635,7 @@
             row.className = 'customer-row';
 
             row.innerHTML = `
-                <input type="text" name="code[]" class="code-input" placeholder="Nhập mã code" required>
-                <input type="text" name="name[]" class="name-input" placeholder="Nhập tên khách hàng" required>
+                <input type="text" name="name[]" class="name-input" placeholder="Nhập mã code - tên khách hàng" required>
                 <button type="button" class="btn-remove fa fa-trash-o" onclick="removeRow(this)">X</button>
             `;
 

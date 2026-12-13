@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
@@ -96,11 +96,12 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
                 // Step 4: Create registration record with initial Zalo status
                 var registrationRecord = new RegistrationRecord
                 {
-                    PhoneNumber = request.PhoneNumber,
+                    PhoneNumber = request.PhoneNumber ?? string.Empty,
                     PlateNumber = request.PlateNumber.ToUpper(),
-                    Name = request.Name.ToUpper(),
-                    Referee = request.Referee.ToUpper(),
-                    GPLX = request.GPLX.ToUpper(),
+                    // Giữ nguyên cách viết tên KH (Frontend nhập thế nào lưu thế đó)
+                    Name = request.Name?.Trim() ?? string.Empty,
+                    Referee = request.Referee?.ToUpper() ?? string.Empty,
+                    GPLX = request.GPLX?.ToUpper() ?? string.Empty,
                     QueueNumber = queueNumber,
                     RegistrationTime = DateTime.Now,
                     ZaloStatus = "Đang xử lý...",
@@ -248,15 +249,12 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
 
                 if (request == null
                     || string.IsNullOrWhiteSpace(request.PlateNumber)
-                    || string.IsNullOrWhiteSpace(request.PhoneNumber)
-                    || string.IsNullOrWhiteSpace(request.Name)
-                    || string.IsNullOrWhiteSpace(request.GPLX)
-                    || string.IsNullOrWhiteSpace(request.Referee))
+                    || string.IsNullOrWhiteSpace(request.Name))
                 {
                     return BadRequest(new CarRegistrationResponse
                     {
                         Success = false,
-                        Message = "Vui lòng nhập đủ biển số, điện thoại, tên khách hàng, tên lái xe và tải trọng"
+                        Message = "Vui lòng nhập tên khách hàng và biển số xe"
                     });
                 }
 
@@ -290,11 +288,12 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
 
                 var registrationRecord = new RegistrationRecord
                 {
-                    PhoneNumber = request.PhoneNumber.Trim(),
+                    PhoneNumber = (request.PhoneNumber ?? string.Empty).Trim(),
                     PlateNumber = plateNumber,
-                    Name = request.Name.Trim().ToUpper(),
-                    Referee = request.Referee.Trim().ToUpper(),
-                    GPLX = request.GPLX.Trim().ToUpper(),
+                    // Giữ nguyên cách viết tên KH (Frontend nhập thế nào lưu thế đó)
+                    Name = request.Name.Trim(),
+                    Referee = (request.Referee ?? string.Empty).Trim().ToUpper(),
+                    GPLX = (request.GPLX ?? string.Empty).Trim().ToUpper(),
                     QueueNumber = allocation.QueueNumber,
                     RegistrationTime = now,
                     ZaloStatus = "Đang xử lý...",
@@ -318,16 +317,19 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
                     ZaloStatus = registrationRecord.ZaloStatus
                 };
 
+                var queueStatus = "RabbitMQ OK";
                 if (!_queuePublisher.Publish(message))
                 {
                     try
                     {
                         await _pendingStore.PushAsync(message);
+                        queueStatus = "RabbitMQ lỗi → đã lưu Redis outbox (sẽ republish)";
                         _logger.LogWarning("Publish lỗi, đã lưu outbox: {MessageId} - số {QueueNumber}", message.MessageId, message.QueueNumber);
                     }
                     catch (Exception outboxEx)
                     {
                         // Redis down + RabbitMQ fail: số đã cấp, vẫn trả thành công; cần recovery Mongo→SQL
+                        queueStatus = "RabbitMQ + outbox lỗi — cần recovery thủ công";
                         _logger.LogError(outboxEx, "Publish lỗi và không lưu được outbox Redis: {MessageId} - số {QueueNumber}",
                             message.MessageId, message.QueueNumber);
                         _ = Task.Run(() => LogHelper.InsertLogTelegram(
@@ -335,21 +337,16 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
                     }
                 }
 
-                var insertMongo = await _mongoService.Insert(registrationRecord);
-                if (insertMongo == 0)
-                {
-                    await _mongoService.Insert(registrationRecord);
-                }
-
                 await _hubContext.Clients.All.SendAsync("ReceiveRegistration_FE", registrationRecord);
 
+                // Trả số TT ngay — không chờ Mongo (tránh treo khi Mongo chậm / hairpin IP public)
                 stopwatch.Stop();
                 if (stopwatch.ElapsedMilliseconds > 1000)
                 {
                     LogSlowRequest(plateNumber, stopwatch.ElapsedMilliseconds);
                 }
 
-                return Ok(new CarRegistrationResponse
+                var response = new CarRegistrationResponse
                 {
                     Success = true,
                     Message = "Đăng ký thành công!",
@@ -358,7 +355,30 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
                     PlateNumber = registrationRecord.PlateNumber,
                     PhoneNumber = registrationRecord.PhoneNumber,
                     ZaloStatus = registrationRecord.ZaloStatus,
+                };
+
+                // Nền: ghi Mongo (retry) rồi gửi Telegram Bước 1 với kết quả thật
+                var recordBg = registrationRecord;
+                var msgBg = message;
+                var queueBg = queueStatus;
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var insertMongo = await _mongoService.InsertWithRetryAsync(recordBg, maxAttempts: 5);
+                        var mongoStatus = insertMongo > 0
+                            ? "Mongo OK (lưu tạm)"
+                            : "Mongo LỖI sau retry — tài xế đã nhận số TT; cần kiểm tra kết nối";
+                        NotifyTemporarySave(recordBg, msgBg, mongoStatus, queueBg);
+                    }
+                    catch (Exception bgEx)
+                    {
+                        _logger.LogWarning(bgEx, "Background Mongo/Telegram lỗi {Plate}", recordBg.PlateNumber);
+                        NotifyTemporarySave(recordBg, msgBg, "Mongo exception nền: " + bgEx.Message, queueBg);
+                    }
                 });
+
+                return Ok(response);
             }
             catch (Exception ex)
             {
@@ -382,6 +402,37 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
             return HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         }
 
+        /// <summary>
+        /// Bước 1 — FE đã cấp số + lưu tạm Mongo + đẩy Queue.
+        /// Nội dung = thông tin trả lại cho tài xế trên Frontend.
+        /// </summary>
+        private static void NotifyTemporarySave(
+            RegistrationRecord record,
+            RegistrationQueueMessage message,
+            string mongoStatus,
+            string queueStatus)
+        {
+            var text =
+                "ĐĂNG KÝ XE — BƯỚC 1: LƯU TẠM\n" +
+                "Trạng thái: đã trả số TT cho tài xế trên Frontend\n" +
+                $"Số TT: {record.QueueNumber:D3}\n" +
+                $"Biển số: {record.PlateNumber}\n" +
+                $"SĐT: {record.PhoneNumber}\n" +
+                $"KH: {record.Name}\n" +
+                $"Lái xe: {record.GPLX}\n" +
+                $"Tải trọng: {record.Referee}\n" +
+                $"Camp: {record.Camp}\n" +
+                $"Giờ ĐK: {record.RegistrationTime:dd/MM/yyyy HH:mm:ss}\n" +
+                $"Ngày NV: {message.BusinessDate}\n" +
+                $"Zalo: {record.ZaloStatus}\n" +
+                $"MessageId: {message.MessageId}\n" +
+                $"Mongo: {mongoStatus}\n" +
+                $"Queue: {queueStatus}\n" +
+                "Chờ: n8n → API receive → SQL (tin Bước 2)";
+
+            _ = Task.Run(() => LogHelper.InsertLogTelegram(text));
+        }
+
         private void LogSlowRequest(string plateNumber, long elapsedMilliseconds)
         {
             try
@@ -397,7 +448,7 @@ namespace XTECH_FRONTEND.Controllers.CarRegistration
             {
                 _logger.LogWarning(ex, "Không ghi được slow_requests.log");
             }
-            _ = Task.Run(() => LogHelper.InsertLogTelegram("TG xử lý " + plateNumber + ": " + elapsedMilliseconds + "ms"));
+            // Chỉ ghi file — không spam Telegram (tin đăng ký chi tiết đã gửi ở NotifyTemporarySave)
         }
     }
 }

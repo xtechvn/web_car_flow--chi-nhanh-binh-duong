@@ -1,0 +1,61 @@
+@using Entities.Models
+@model List<Menu>
+@{
+    var currentStep = ViewData["CurrentStep"] as Menu;
+    var label = currentStep == null ? "Bước xử lý" : $"Bước xử lý: {currentStep.OrderNo}. {currentStep.Name}";
+}
+<div class="flow-step" id="flow_step">
+    <button type="button" class="flow-step__btn" id="flow_step_btn" aria-haspopup="listbox" aria-expanded="false">
+        <span class="flow-step__mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <circle cx="6" cy="6" r="2.2" fill="#fff"/>
+                <circle cx="18" cy="12" r="2.2" fill="#fff"/>
+                <circle cx="6" cy="18" r="2.2" fill="#fff"/>
+                <path d="M8 6h6a4 4 0 0 1 4 4v0M8 18h6a4 4 0 0 0 4-4v0" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </span>
+        <span class="flow-step__label">@label</span>
+        <svg class="flow-step__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+    </button>
+    <div class="flow-step__menu" id="flow_step_menu" role="listbox" hidden>
+        @foreach (var step in Model)
+        {
+            var isCurrent = currentStep != null && step.OrderNo == currentStep.OrderNo;
+            <a class="flow-step__item @(isCurrent ? "is-current" : "")" role="option" href="@step.Link" aria-selected="@(isCurrent ? "true" : "false")">
+                <span>@(step.OrderNo). @step.Name</span>
+                @if (isCurrent)
+                {
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M5 12.5l4.2 4.2L19 7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                }
+            </a>
+        }
+    </div>
+</div>
+<script>
+    (function () {
+        if (window.__flowStepBound) return;
+        window.__flowStepBound = true;
+        document.addEventListener('click', function (e) {
+            var root = document.getElementById('flow_step');
+            if (!root) return;
+            var btn = document.getElementById('flow_step_btn');
+            var menu = document.getElementById('flow_step_menu');
+            if (btn && (e.target === btn || btn.contains(e.target))) {
+                e.preventDefault();
+                var open = root.classList.toggle('is-open');
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (menu) menu.hidden = !open;
+                return;
+            }
+            if (!root.contains(e.target)) {
+                root.classList.remove('is-open');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+                if (menu) menu.hidden = true;
+            }
+        });
+    })();
+</script>

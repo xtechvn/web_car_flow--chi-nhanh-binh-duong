@@ -11,12 +11,12 @@ $(document).ready(function () {
 
     function renderRow(item) {
         var date = new Date(item.vehicleArrivalDate);
-        let formatted =
+        let formatted = (typeof cmsFmtDateTime === 'function') ? cmsFmtDateTime(date) : (
             String(date.getHours()).padStart(2, '0') + ":" +
             String(date.getMinutes()).padStart(2, '0') + " " +
             String(date.getDate()).padStart(2, '0') + "/" +
             String(date.getMonth() + 1).padStart(2, '0') + "/" +
-            date.getFullYear();
+            date.getFullYear());
 
         var html_tt = ``;
         switch (item.trangThai) {

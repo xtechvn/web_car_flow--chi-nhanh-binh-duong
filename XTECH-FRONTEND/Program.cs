@@ -1,6 +1,7 @@
 ﻿//https://learn.microsoft.com/vi-vn/aspnet/core/tutorials/first-mvc-app/adding-controller?view=aspnetcore-6.0&tabs=visual-studio
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Caching.Memory;
+using MongoDB.Driver;
 using StackExchange.Redis;
 using XTECH_FRONTEND.IRepositories;
 using XTECH_FRONTEND.Repositories;
@@ -35,6 +36,9 @@ builder.Services.AddSingleton<IGoogleFormsService, GoogleFormsService>();
 builder.Services.AddSingleton<IValidationService, ValidationService>();
 builder.Services.AddSingleton<IMemoryCache, MemoryCache>();
 builder.Services.AddSingleton<IZaloService, ZaloOfficialAccountService>();
+// 1 MongoClient toàn app — giữ connection pool ấm (giống Compass)
+builder.Services.AddSingleton<IMongoClient>(sp =>
+    MongoConnectionFactory.CreateClient(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton<IMongoService, MongoService>();
 
 // Đăng ký xe: cấp số bằng Redis, đẩy dữ liệu vào RabbitMQ (không gọi API ngoài nữa)
@@ -67,6 +71,26 @@ builder.Services.AddSignalR(options =>
     options.KeepAliveInterval = TimeSpan.FromSeconds(15);     // server ping client mỗi 15s
 });
 var app = builder.Build();
+
+// Warm-up Mongo ngay khi start — mở sẵn TCP, tránh cold connect lần insert đầu
+_ = Task.Run(async () =>
+{
+    try
+    {
+        var config = app.Services.GetRequiredService<IConfiguration>();
+        var client = app.Services.GetRequiredService<IMongoClient>();
+        var dbName = config["MongoServer:catalog_log"] ?? "CarLog";
+        var db = client.GetDatabase(dbName);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await db.RunCommandAsync<MongoDB.Bson.BsonDocument>(
+            new MongoDB.Bson.BsonDocument("ping", 1), cancellationToken: cts.Token);
+        app.Logger.LogInformation("Mongo warm-up OK ({Db} @ {Host})", dbName, config["MongoServer:Host"]);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Mongo warm-up thất bại — insert sau có thể retry");
+    }
+});
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

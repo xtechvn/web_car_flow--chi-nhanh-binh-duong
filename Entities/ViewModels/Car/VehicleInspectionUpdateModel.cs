@@ -10,6 +10,8 @@ namespace Entities.ViewModels.Car
     {
         public int Id { get; set; }
         public int? RecordNumber { get; set; }
+        /// <summary>#19: TT Đăng tài persisted.</summary>
+        public int? LoadingOrder { get; set; }
         public string? CustomerName { get; set; }
         public string? VehicleNumber { get; set; }
         public DateTime? RegisterDateOnline { get; set; }
@@ -48,9 +50,12 @@ namespace Entities.ViewModels.Car
         public string? RankName { get; set; }
         public int? Rank { get; set; }
         public string CSNotes { get; set; }
+        public string CSInternalNotes { get; set; }
         public decimal? VehicleWeightIn { get; set; }
         public decimal? VehicleWeightOut { get; set; }
         public int? GoodsType { get; set; }
+        public string CheckerName { get; set; }
+        public string ForkliftName { get; set; }
     }
 
 }

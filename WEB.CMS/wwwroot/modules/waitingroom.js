@@ -32,6 +32,7 @@ $(document).ready(function () {
     _waiting_room.FitTableHeight();
 
     _waiting_room.GetList();
+    _waiting_room.GetScaleList();
     const connection = new signalR.HubConnectionBuilder()
         .withUrl("/CarHub", { transport: signalR.HttpTransportType.WebSockets, skipNegotiation: true })
         .withAutomaticReconnect([2000, 5000, 10000])
@@ -42,16 +43,16 @@ $(document).ready(function () {
 
     function renderRow(item) {
         var date = new Date(item.vehicleArrivalDate);
-        let formatted =
+        let formatted = (typeof cmsFmtDateTime === 'function') ? cmsFmtDateTime(date) : (
             String(date.getHours()).padStart(2, '0') + ":" +
             String(date.getMinutes()).padStart(2, '0') + " " +
             String(date.getDate()).padStart(2, '0') + "/" +
             String(date.getMonth() + 1).padStart(2, '0') + "/" +
-            date.getFullYear();
+            date.getFullYear());
 
         return `
         <tr class="waiting_room_${item.id}" data-queue="${formatted}"  >
-            <td>${item.recordNumber}</td>
+            <td class="num">${item.recordNumber}</td>
             <td>${formatted}</td>
             <td>${item.vehicleNumber} </td>
             <td>
@@ -61,7 +62,11 @@ $(document).ready(function () {
                  </div>
             </div>
             </td>
-            <td> ${item.csNotes == null ? '' : item.csNotes} </td>
+            <td>
+                <div style="display: flex; align-items: center">
+                    <div class="js-cs-note" style="white-space: pre-line;">${item.csNotes == null ? '' : item.csNotes}</div>
+                </div>
+            </td>
         </tr>`;
     }
     function sortTable() {
@@ -85,11 +90,26 @@ $(document).ready(function () {
         sortTable();
     }
 
-    // Xe đã xử lý: chỉ gỡ khỏi danh sách chờ
+    // Xe đã xử lý đăng tải: gỡ khỏi hàng chờ đăng ký + refresh board CS (xe vào B3)
     connection.off("ListProcessingIsLoading_Da_SL");
     connection.on("ListProcessingIsLoading_Da_SL", function (item) {
         $('.waiting_room_' + item.id).remove();
+        _waiting_room.GetScaleList();
     });
+    // B3: Đã vào cân chỉ chuyển nhóm trong board CS (B3→B4), không loại bản ghi
+    connection.off("ListCallTheScale_0");
+    connection.on("ListCallTheScale_0", function () { _waiting_room.GetScaleList(); });
+    connection.off("ListCallTheScale_1");
+    connection.on("ListCallTheScale_1", function () { _waiting_room.GetScaleList(); });
+    connection.off("ListCallTheScale_Da_SL");
+    connection.on("ListCallTheScale_Da_SL", function () { _waiting_room.GetScaleList(); });
+    // B4: chỉ khi Đã cân vào (Da_SL) bản ghi mới biến mất khỏi CS
+    connection.off("ListWeighedInput");
+    connection.on("ListWeighedInput", function () { _waiting_room.GetScaleList(); });
+    connection.off("ListWeighedInput_Da_SL");
+    connection.on("ListWeighedInput_Da_SL", function () { _waiting_room.GetScaleList(); });
+    connection.off("ListWeighedInput_GoodsType");
+    connection.on("ListWeighedInput_GoodsType", function () { _waiting_room.GetScaleList(); });
 
     connection.off("ListProcessingIsLoading");
     connection.on("ListProcessingIsLoading", function (item) {
@@ -99,6 +119,19 @@ $(document).ready(function () {
     connection.off("ProcessingIsLoading_khoa");
     connection.on("ProcessingIsLoading_khoa", function (item) {
         addOrReplaceRow(item);
+    });
+
+    // B2 lưu CS ghi chú (type=12) — chỉ patch ô, không rebuild row
+    connection.off("CSNoteUpdated");
+    connection.on("CSNoteUpdated", function (payload) {
+        var id = payload && (payload.id != null ? payload.id : payload.Id);
+        if (id == null) return;
+        var note = (payload.csNotes != null ? payload.csNotes : payload.CSNotes);
+        if (note == null) note = '';
+        var $cell = $('.waiting_room_' + id).find('.js-cs-note');
+        if ($cell.length) {
+            $cell.text(note);
+        }
     });
 
     //lấy từ ds xe đến nhà máy
@@ -237,6 +270,16 @@ var _waiting_room = {
                 wrapper.style.height = Math.max(height - overflow, MIN_HEIGHT) + 'px';
             }
         }
+    },
+    GetScaleList: function () {
+        $.ajax({
+            url: "/WaitingRoom/GetScaleList",
+            type: "post",
+            data: { SearchModel: { VehicleNumber: "", PhoneNumber: "" } },
+            success: function (result) {
+                $('#Waiting_Scale').html(result);
+            }
+        });
     },
     GetList: function () {
         var model = {

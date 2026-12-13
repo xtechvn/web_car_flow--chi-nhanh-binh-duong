@@ -1,4 +1,4 @@
-@using Entities.ViewModels.Car;
+﻿@using Entities.ViewModels.Car;
 @using Entities.Models;
 @{
     Layout = null;
@@ -46,7 +46,7 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th>STT</th>
+                <th class="num">STT</th>
                 <th>Giờ xe đến</th>
                 <th>Biển số xe</th>
                 <th>Tên khách hàng (Trại, đại lý)</th>
@@ -56,11 +56,11 @@
         <tbody id="dataBody-@ViewBag.type">
             @foreach (var item in Model)
             {
-                <tr class="waiting_room_@item.Id" data-queue="@(((DateTime)item.VehicleArrivalDate).ToString("HH:mm dd/MM/yyyy"))">
-                    <td>
+                <tr class="waiting_room_@item.Id" data-queue="@(((DateTime)item.VehicleArrivalDate).ToString(CmsDateDisplay.DateTimeFormat))">
+                    <td class="num">
                         @item.RecordNumber
                     </td>
-                    <td>@(item.VehicleArrivalDate != null ? ((DateTime)item.VehicleArrivalDate).ToString("HH:mm dd/MM/yyyy") : "")</td>
+                    <td>@(item.VehicleArrivalDate != null ? ((DateTime)item.VehicleArrivalDate).ToString(CmsDateDisplay.DateTimeFormat) : "")</td>
                     <td>
                         @item.VehicleNumber
                     </td>
@@ -73,10 +73,10 @@
                     </td>
                     <td>
                         <div style="display: flex; align-items: center">
-                            <div style="white-space: pre-line;">
+                            <div class="js-cs-note" style="white-space: pre-line;">
                                 @item.CSNotes
-                            </div>                      
-                        </div> 
+                            </div>
+                        </div>
                     </td>
                 </tr>
             }
@@ -88,7 +88,7 @@ else
     <table class="data-table">
         <thead>
             <tr>
-                <th>STT</th>
+                <th class="num">STT</th>
                 <th>Giờ xe đến</th>
                 <th>Biển số xe</th>
                 <th>Tên khách hàng (Trại, đại lý)</th>

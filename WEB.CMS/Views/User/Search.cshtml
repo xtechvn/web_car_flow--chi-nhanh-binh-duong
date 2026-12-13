@@ -55,14 +55,14 @@
                         </div>
                     </td>
                     <td>@item.Phone</td>
-                    <td>@(item.BirthDay == null ? "N/A" : ((DateTime)item.BirthDay).ToString("dd/MM/yyyy"))</td>
+                    <td>@(item.BirthDay == null ? "N/A" : ((DateTime)item.BirthDay).ToString(CmsDateDisplay.DateFormat))</td>
                     <td>@item.Email</td>
                     <td>@item.UserRoleName </td>
                  @*    <td>@item.UserDepartmentName </td>
                     <td>@item.UserPositionName </td> *@
 
                     <td>@(item.Status == 1 ? "Tạm ngừng" : "Đang hoạt động")</td>
-                    <td>@(item.CreatedOn == null ? "N/A" : ((DateTime)item.CreatedOn).ToString("dd/MM/yyyy"))</td>
+                    <td>@(item.CreatedOn == null ? "N/A" : ((DateTime)item.CreatedOn).ToString(CmsDateDisplay.DateFormat))</td>
                 </tr>
             }
 

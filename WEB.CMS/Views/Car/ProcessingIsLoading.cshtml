@@ -1,6 +1,9 @@
-﻿<main class="main-section cms-page">
+@{
+    ViewData["Title"] = "B2 Đăng tài";
+}
+<main class="main-section cms-page">
     <div class="cms-section">
-        <div class="cms-head">
+        <div class="cms-head cms-head--flow">
             <div class="cms-head__title">
                 <a href="/" class="btn-back">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -9,6 +12,7 @@
                 </a>
                 <h2>Danh sách xe đã đến nhà máy</h2>
             </div>
+            @await Component.InvokeAsync("FlowJumpSteps")
             <div class="cms-head__actions">
                 <div class="cms-search">
                     <input type="text" id="input_Processing_Is_Loading_Chua_SL" placeholder="Tìm kiếm">
@@ -17,13 +21,12 @@
             </div>
         </div>
 
-        <div id="magnific-popup-small" class="popup-form white-popup mfp-hide">
-            <div class="round_lighbox">
-                <div class="content_lightbox">
-                    <div class="title-popup magnific-title" id="Data_Tile"></div>
-                    <div class="form-user-modern magnific-body" id="Data_Body"></div>
-                </div>
+        <div id="magnific-popup-small" class="popup-form white-popup mfp-hide cms-small-popup">
+            <div class="content_lightbox">
+                <div class="title-popup magnific-title" id="Data_Tile"></div>
+                <div class="form-default magnific-body" id="Data_Body"></div>
             </div>
+            <button title="Close (Esc)" type="button" class="mfp-close">×</button>
         </div>
 
         <div class="cms-table" id="Processing_Is_Loading_Chua_SL"></div>
@@ -44,6 +47,8 @@
     <div id="dropdown-container"></div>
 </main>
 @section scripts {
-    <script src="~/modules/processingIsloading.js?v=28" asp-append-version="true"></script>
-    <script src="~/modules/inspection.js?v=26" asp-append-version="true"></script>
+    <script src="~/modules/obd-token.js?v=11" asp-append-version="true"></script>
+    <script src="~/modules/inspection-realtime.js?v=1" asp-append-version="true"></script>
+    <script src="~/modules/processingIsloading.js?v=50" asp-append-version="true"></script>
+    <script src="~/modules/inspection.js?v=35" asp-append-version="true"></script>
 }

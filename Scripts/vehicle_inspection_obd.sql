@@ -1,6 +1,7 @@
 -- =============================================================================
--- Gắn OBD nhận hàng cho xe đăng ký (/Car/CartoFactory – bảng Chưa xử lý)
--- Bảng quan hệ 1 xe – nhiều OBD; cùng 1 OBD có thể gắn nhiều xe.
+-- Gắn OBD nhận hàng cho xe đăng ký (/Car/CartoFactory, ProcessingIsLoading, …)
+-- 1 xe – nhiều OBD; trong cửa sổ trước TIME_RESET: 1 mã OBD chỉ gắn 1 xe.
+-- Ràng buộc uniqueness: Scripts/obd_unique_per_vehicle_window.sql
 -- Script chạy lại được.
 -- =============================================================================
 
@@ -90,12 +91,32 @@ BEGIN
         WHERE LTRIM(RTRIM(value)) <> ''
     ),
     WeightByDelivery AS (
-        SELECT o.Delivery, SUM(o.NetWeight) AS NetWeight, MAX(o.LoadingDate) AS LoadingDate, MAX(o.[Version]) AS [Version]
+        SELECT o.Delivery,
+               SUM(o.NetWeight) AS NetWeight,
+               SUM(o.TotalWeight) AS TotalWeight,
+               MAX(o.LoadingDate) AS LoadingDate,
+               MAX(o.[Version]) AS [Version]
         FROM dbo.ObdConfig o
         WHERE @Version IS NOT NULL
           AND o.LoadingDate = @LoadingDate
           AND o.[Version] = @Version
         GROUP BY o.Delivery
+    ),
+    PoByDelivery AS (
+        SELECT Delivery, PurchasingDocument
+        FROM (
+            SELECT Delivery,
+                   LTRIM(RTRIM(PurchasingDocument)) AS PurchasingDocument,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY Delivery
+                       ORDER BY CASE WHEN LoadingDate = @LoadingDate AND [Version] = @Version THEN 0 ELSE 1 END,
+                                LoadingDate DESC, [Version] DESC, ObdId DESC
+                   ) AS rn
+            FROM dbo.ObdConfig
+            WHERE PurchasingDocument IS NOT NULL
+              AND LTRIM(RTRIM(PurchasingDocument)) <> ''
+        ) p
+        WHERE rn = 1
     )
     SELECT MIN(v.Id) AS Id,
            v.VehicleInspectionId,
@@ -105,11 +126,14 @@ BEGIN
            MIN(v.CreateDate) AS CreateDate,
            w.LoadingDate,
            w.[Version],
-           ISNULL(w.NetWeight, 0) AS NetWeight
+           ISNULL(w.NetWeight, 0) AS NetWeight,
+           w.TotalWeight,
+           po.PurchasingDocument
     FROM dbo.VehicleInspectionObd v
     INNER JOIN Ids i ON i.VehicleInspectionId = v.VehicleInspectionId
     LEFT JOIN WeightByDelivery w ON w.Delivery = v.Delivery
-    GROUP BY v.VehicleInspectionId, v.Delivery, w.LoadingDate, w.[Version], w.NetWeight
+    LEFT JOIN PoByDelivery po ON po.Delivery = v.Delivery
+    GROUP BY v.VehicleInspectionId, v.Delivery, w.LoadingDate, w.[Version], w.NetWeight, w.TotalWeight, po.PurchasingDocument
     ORDER BY v.VehicleInspectionId, v.Delivery;
 END
 GO

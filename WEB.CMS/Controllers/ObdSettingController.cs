@@ -261,5 +261,15 @@ namespace WEB.CMS.Controllers
         {
             return value.ToString("#,##0.###", CultureInfo.InvariantCulture);
         }
+
+        public static string FormatWeight(decimal? value)
+        {
+            return value.HasValue ? FormatWeight(value.Value) : "";
+        }
+
+        public static string FormatDate(DateTime? value)
+        {
+            return value.HasValue ? value.Value.ToString("dd/MM/yyyy") : "";
+        }
     }
 }

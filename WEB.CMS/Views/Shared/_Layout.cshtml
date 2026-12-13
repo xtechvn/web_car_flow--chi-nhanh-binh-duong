@@ -1,19 +1,19 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi" xmlns="http://www.w3.org/1999/xhtml">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="" />
+    <meta name="apple-mobile-web-app-title" content="@(ViewData["Title"] ?? "Cargill")" />
     <meta name="description" content="">
     <meta name="keywords" content="">
-    <title> @ViewData["Title"] </title>
+    <title>@(ViewData["Title"] ?? "Cargill")</title>
     <link type="image/x-icon" href="~/images/graphics/logo.svg" rel="shortcut icon" />
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/theme.css?v=2">
-    <link rel="stylesheet" href="~/css/cms-list-page.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cms-list-page.css?v=34" asp-append-version="true" />
     <link href="~/lib/toastr/toastr.min.css" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
 
@@ -94,7 +94,11 @@
     <!-- build:head -->
 </head>
 
-<body class="homepage">
+@{
+    var isHomeScreen = string.Equals(ViewContext.RouteData.Values["controller"]?.ToString(), "Home", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(ViewContext.RouteData.Values["action"]?.ToString() ?? "Index", "Index", StringComparison.OrdinalIgnoreCase);
+}
+<body class="homepage@(isHomeScreen ? " is-home" : "")">
     <style>
         .data-table {
             font-size: 11px !important;
@@ -112,17 +116,20 @@
 
 
     </section>
-    <footer class="footer">
-        <p>
-            Chi nhánh Công Ty TNHH Cargill Việt Nam tại Bình Định<br>
-            Mã số thuế: 3600233178-012
-            <br>
-            Địa chỉ: Lô BI-6, Đường Trung Tâm, Khu công nghiệp Long Mỹ, phường Quy Nhơn Tây, Tỉnh Gia Lai, Việt Nam
-        </p>
-    </footer>
-    <div id="magnific-popup-small" class="white-popup mfp-hide">
+    @if (isHomeScreen)
+    {
+        <footer class="footer">
+            <p>
+                CÔNG TY TNHH CARGILL VIỆT NAM<br>
+                Địa chỉ: LÔ 29 KCN BIÊN HÒA 2, PHƯỜNG<br>
+                LONG HƯNG, THÀNH PHỐ ĐỒNG NAI<br>
+                Mã số thuế: 3600233178
+            </p>
+        </footer>
+    }
+    <div id="magnific-popup-small" class="popup-form white-popup mfp-hide cms-small-popup">
         <div class="content_lightbox">
-            <div class="head magnific-title"></div>
+            <div class="title-popup magnific-title"></div>
             <div class="form-default magnific-body"></div>
         </div>
         <button title="Close (Esc)" type="button" class="mfp-close">×</button>
@@ -179,6 +186,7 @@
 
     <!--end popup-->
     <!--Jquery lib-->
+    @await Component.InvokeAsync("CmsDateFormat")
     <script src="~/js/jquery-2.1.4.min.js"></script>
 
     <script src="~/lib/jquery.validate.js"></script>
@@ -191,6 +199,7 @@
     <script src="~/js/common.js"></script>
     <script type="text/javascript" src="~/lib/cms-common.js"></script>
     <script type="text/javascript" src="~/modules/common.js"></script>
+    <script type="text/javascript" src="~/modules/menu-search.js?v=4" asp-append-version="true"></script>
     <script type="text/javascript" src="~/lib/toastr/toastr.min.js"></script>
 
 

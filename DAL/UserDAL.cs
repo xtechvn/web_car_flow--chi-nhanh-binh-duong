@@ -61,8 +61,8 @@ namespace DAL
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("GetByUserName - UserDAL: " + ex);
-                return null;
+                _ = System.Threading.Tasks.Task.Run(() => LogHelper.InsertLogTelegram("GetByUserName - UserDAL: " + ex));
+                throw;
             }
         }
 

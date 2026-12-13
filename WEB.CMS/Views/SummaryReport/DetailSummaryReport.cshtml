@@ -51,6 +51,10 @@
             </select>
             <label for="xenang">Thời gian</label>
         </div>
+        <div class="form-group">
+            <input type="text" id="vehicleNumber" class="form-control" placeholder="Nhập biển số xe" autocomplete="off" style="min-width:160px; max-width:200px;">
+            <label for="vehicleNumber">Biển số xe</label>
+        </div>
         <div  class="form-group">
             <a class="btn-search btn-default settings-btn cms-btn" type="button" onclick="_detail_summary_report.Export()" id="btnExport" style="height: 38px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 8px; border: 1px solid #d0d5dd; background: #fff; font-size: 14px; color: #444; margin-right: 15px;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -111,5 +115,5 @@
 @section scripts {
     <script type="text/javascript" src="~/lib/Chart/Chart.js"></script>
     <script type="text/javascript" src="~/lib/Chart/Chart.PieceLabel.js"></script>
-    <script src="~/modules/detailsummaryreport.js" asp-append-version="true"></script>
+    <script src="~/modules/detailsummaryreport.js?v=2" asp-append-version="true"></script>
 }

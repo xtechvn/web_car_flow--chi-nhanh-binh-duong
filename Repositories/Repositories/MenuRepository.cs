@@ -263,5 +263,23 @@ namespace Repositories.Repositories
         {
             return await _MenuDAL.GetAllMenuHasPermission();
         }
+
+        public async Task<int> EnsureMenuPermission(string menuCode, string link, int permissionId)
+        {
+            try
+            {
+                var menus = await _MenuDAL.GetAllAsync();
+                var menu = menus?.FirstOrDefault(s =>
+                    (!string.IsNullOrEmpty(menuCode) && string.Equals(s.MenuCode, menuCode, StringComparison.OrdinalIgnoreCase))
+                    || (!string.IsNullOrEmpty(link) && string.Equals(s.Link, link, StringComparison.OrdinalIgnoreCase)));
+                if (menu == null) return 0;
+                return await _MenuDAL.EnsureMenuPermission(menu.Id, permissionId);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("EnsureMenuPermission - MenuRepository: " + ex);
+                return -1;
+            }
+        }
     }
 }

@@ -4,6 +4,8 @@
     Layout = null;
     var type = (int)ViewBag.type;
     var AllCode = (List<AllCode>)ViewBag.AllCode;
+    var enUs = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    string FmtKg(decimal v) => Math.Round(v, 0).ToString("N0", enUs);
 }
 @model List<CartoFactoryModel>
 @if (type == 1)
@@ -14,30 +16,32 @@
             <thead>
                 <tr>
                     <th>STT</th>
-                    <th>Giờ đăng ký online</th>
-                    <th>Tên khách hàng (Trại, đại lý)</th>
-                    <th>Tên lái xe</th>
-                    <th>Số điện thoại</th>
-                    <th>Biển số xe</th>
-                    <th>Nhóm tài</th>
-                    <th>Tình trạng</th>
+                    <th class="th-stack">Giờ đăng ký<br /><span class="th-sub">online</span></th>
+                    <th class="th-stack">Tên khách hàng<br /><span class="th-sub">(Trại, đại lý)</span></th>
+                    <th class="th-stack">Tên<br /><span class="th-sub">lái xe</span></th>
+                    <th class="th-stack">Số điện<br /><span class="th-sub">thoại</span></th>
+                    <th class="th-stack">Biển số<br /><span class="th-sub">xe</span></th>
+                    <th class="th-stack text-center">Tải trọng<br /><span class="th-sub">xe (kg)</span></th>
+                    <th class="th-stack">Nhóm<br /><span class="th-sub">tài</span></th>
+                    <th class="th-stack text-center">Tình<br /><span class="th-sub">trạng</span></th>
                     <th></th>
                 </tr>
             </thead>
             <tbody id="dataBody-@ViewBag.type">
                 @foreach (var item in Model)
                 {
-                    <tr class="CartoFactory_@item.Id" data-queue="@item.RecordNumber">
-                        <td>@item.RecordNumber</td>
-                        <td>@(((DateTime)item.RegisterDateOnline).ToString("HH:mm dd/MM/yyyy"))</td>
+                    <tr class="CartoFactory_@item.Id" data-queue="@item.DisplayStt" data-id="@item.Id" data-audio-path="@(item.AudioPath ?? "")" data-plate="@item.VehicleNumber" data-weight-max="@item.VehicleWeightMax.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                        <td>@item.DisplayStt</td>
+                        <td>@(((DateTime)item.RegisterDateOnline).ToString(CmsDateDisplay.DateTimeFormat))</td>
                         <td>@item.CustomerName</td>
                         <td>@item.DriverName</td>
                         <td>@item.PhoneNumber</td>
-                        <td class="td-audio">
+                        <td class="td-audio em-plate">
                             @item.VehicleNumber
                         </td>
+                        <td class="em-weight-max js-insp-weight-max text-center">@(item.VehicleWeightMax > 0 ? FmtKg(item.VehicleWeightMax) : "")</td>
                         <td>@item.LoadTypeName</td>
-                        <td>
+                        <td class="td-status text-center">
                             <div class="status-dropdown">
                                 <button class="dropdown-toggle " data-options='[
                                             @foreach (var allcode in AllCode)
@@ -51,13 +55,22 @@
                                 </button>
                             </div>
                         </td>
-                        <td>
-                            <button class="open-audio" style="width:40px !important">
-                                <span class="icon "><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>
-                                <audio id="myAudio_@item.Id" controls style="display:none!important;">
-                                    <source src="@item.AudioPath" type="audio/mpeg" />
-                                </audio>
-                            </button>
+                        <td class="td-loa">
+                            @if (!string.IsNullOrWhiteSpace(item.AudioPath))
+                            {
+                                <button class="open-audio" style="width:40px !important" title="Gọi loa vào cân">
+                                    <span class="icon "><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>
+                                    <audio id="myAudio_@item.Id" controls style="display:none!important;">
+                                        <source src="@item.AudioPath" type="audio/mpeg" />
+                                    </audio>
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="regen-audio-scale" title="Chưa có audio — gen lại" data-id="@item.Id" style="width:40px;border:0;background:transparent;cursor:pointer;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3.5 12a8.5 8.5 0 0 1 14.7-5.8M20.5 12a8.5 8.5 0 0 1-14.7 5.8" stroke="#B54708" stroke-width="1.8" stroke-linecap="round"/><path d="M18.2 3.5V6.8H14.9M5.8 20.5V17.2H9.1" stroke="#B54708" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
+                            }
                         </td>
                     </tr>
                 }
@@ -71,13 +84,14 @@
             <thead>
                 <tr>
                     <th>STT</th>
-                    <th>Giờ đăng ký online</th>
-                    <th>Tên khách hàng (Trại, đại lý)</th>
-                    <th>Tên lái xe</th>
-                    <th>Số điện thoại</th>
-                    <th>Biển số xe</th>
-                    <th>Nhóm tài</th>
-                    <th>Tình trạng</th>
+                    <th class="th-stack">Giờ đăng ký<br /><span class="th-sub">online</span></th>
+                    <th class="th-stack">Tên khách hàng<br /><span class="th-sub">(Trại, đại lý)</span></th>
+                    <th class="th-stack">Tên<br /><span class="th-sub">lái xe</span></th>
+                    <th class="th-stack">Số điện<br /><span class="th-sub">thoại</span></th>
+                    <th class="th-stack">Biển số<br /><span class="th-sub">xe</span></th>
+                    <th class="th-stack text-center">Tải trọng<br /><span class="th-sub">xe (kg)</span></th>
+                    <th class="th-stack">Nhóm<br /><span class="th-sub">tài</span></th>
+                    <th class="th-stack text-center">Tình<br /><span class="th-sub">trạng</span></th>
                     <th></th>
                 </tr>
             </thead>
@@ -94,25 +108,27 @@ else
             <thead>
                 <tr>
                     <th>STT</th>
-                    <th>Biển số xe</th>
-                    <th>Số điện thoại</th>
-                    <th>Nhóm tài</th>
-                    <th>Tình trạng</th>
+                    <th class="th-stack">Biển số<br /><span class="th-sub">xe</span></th>
+                    <th class="th-stack text-center">Tải trọng<br /><span class="th-sub">xe (kg)</span></th>
+                    <th class="th-stack">Số điện<br /><span class="th-sub">thoại</span></th>
+                    <th class="th-stack">Nhóm<br /><span class="th-sub">tài</span></th>
+                    <th class="th-stack text-center">Tình<br /><span class="th-sub">trạng</span></th>
                     <th></th>
                 </tr>
             </thead>
             <tbody id="dataBody-@ViewBag.type-@ViewBag.LoadType">
                 @foreach (var item in Model)
                 {
-                    <tr class="CartoFactory_@item.Id" data-queue="@(((DateTime)item.ProcessingIsLoadingDate).ToString("HH:mm dd/MM/yyyy"))">
-                        <td>@item.RecordNumber</td>
-                        <td class="td-audio">
+                    <tr class="CartoFactory_@item.Id" data-queue="@(((DateTime)item.ProcessingIsLoadingDate).ToString(CmsDateDisplay.DateTimeFormat))" data-id="@item.Id" data-audio-path="@(item.AudioPath ?? "")" data-weight-max="@item.VehicleWeightMax.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                        <td>@item.DisplayStt</td>
+                        <td class="td-audio em-plate">
                             @item.VehicleNumber
                         </td>
+                        <td class="em-weight-max js-insp-weight-max text-center">@(item.VehicleWeightMax > 0 ? FmtKg(item.VehicleWeightMax) : "")</td>
                         <td>@item.PhoneNumber</td>
 
                         <td>@item.LoadTypeName</td>
-                        <td>
+                        <td class="td-status text-center">
                             <div class="status-dropdown">
                                 <button class="dropdown-toggle " data-options='[
                                             @foreach (var allcode in AllCode)
@@ -126,13 +142,22 @@ else
                                 </button>
                             </div>
                         </td>
-                        <td>
-                            <button class="open-audio" style="width:40px !important">
-                                <span class="icon"><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>
-                                <audio id="myAudio_@item.Id" controls style="display:none!important;">
-                                    <source src="@item.AudioPath" type="audio/mpeg" />
-                                </audio>
-                            </button>
+                        <td class="td-loa">
+                            @if (!string.IsNullOrWhiteSpace(item.AudioPath))
+                            {
+                                <button class="open-audio" style="width:40px !important" title="Gọi loa vào cân">
+                                    <span class="icon"><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>
+                                    <audio id="myAudio_@item.Id" controls style="display:none!important;">
+                                        <source src="@item.AudioPath" type="audio/mpeg" />
+                                    </audio>
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="regen-audio-scale" title="Chưa có audio — gen lại" data-id="@item.Id" style="width:40px;border:0;background:transparent;cursor:pointer;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3.5 12a8.5 8.5 0 0 1 14.7-5.8M20.5 12a8.5 8.5 0 0 1-14.7 5.8" stroke="#B54708" stroke-width="1.8" stroke-linecap="round"/><path d="M18.2 3.5V6.8H14.9M5.8 20.5V17.2H9.1" stroke="#B54708" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
+                            }
                         </td>
                     </tr>
                 }
@@ -146,10 +171,11 @@ else
             <thead>
                 <tr>
                     <th>STT</th>
-                    <th>Biển số xe</th>
-                    <th>Số điện thoại</th>
-                    <th>Nhóm tài</th>
-                    <th>Tình trạng</th>
+                    <th class="th-stack">Biển số<br /><span class="th-sub">xe</span></th>
+                    <th class="th-stack text-center">Tải trọng<br /><span class="th-sub">xe (kg)</span></th>
+                    <th class="th-stack">Số điện<br /><span class="th-sub">thoại</span></th>
+                    <th class="th-stack">Nhóm<br /><span class="th-sub">tài</span></th>
+                    <th class="th-stack text-center">Tình<br /><span class="th-sub">trạng</span></th>
                     <th></th>
                 </tr>
             </thead>

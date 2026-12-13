@@ -78,6 +78,48 @@ Response mẫu:
 { "success": true, "code": "INSERTED", "message": "Thêm mới thành công", "id": 1234, "messageId": "8f2c4a9e-..." }
 ```
 
+### 2.1 Nhận file audio TTS (`POST /api/vehicleaudio/upload-audio`)
+
+Thay endpoint cũ `https://api-cargillhanam.adavigo.com/api/vehicleaudio/upload-audio` (upload CDN `static-image.adavigo.com`).
+CMS lưu file local, cập nhật `VehicleInspection.AudioPath` + `VehicleAudio` trên **DB theo `location_type`**.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant N8N as n8n (ElevenLabs TTS)
+    participant CMS as VehicleAudioController<br/>/api/vehicleaudio/upload-audio
+    participant Disk as wwwroot/uploads/audio
+    participant SQL as SQL theo location_type
+
+    N8N->>CMS: POST form-data booking_id, file, LocationType hoặc location_type
+    CMS->>CMS: BranchConnectionResolver (0/1 Hà Nam, 2 Long An, 3 Bình Định, 4 Bình Dương)
+    CMS->>SQL: SELECT Id, VehicleNumber, RecordNumber (không lấy cột schema Bình Dương)
+    alt Không thấy
+        CMS-->>N8N: 404 Không tìm thấy booking
+    end
+    CMS->>Disk: Lưu mp3 (đuôi rỗng/mpga → .mp3)
+    CMS->>SQL: Update AudioPath + insert VehicleAudio
+    CMS-->>N8N: 200 { status, url, booking_id, location_type, location_name }
+```
+
+| Form field | Bắt buộc | Ghi chú |
+|---|---|---|
+| `booking_id` | Có | `VehicleInspection.Id` |
+| `file` | Có | Tên field đúng `file` (không `file.mp3`) |
+| `location_type` hoặc `LocationType` | Không (mặc định 3) | 0/1 Hà Nam, 2 Long An, **3 Bình Định**, 4 Bình Dương |
+
+| `LocationType` | Key `appsettings` | Catalog |
+|---|---|---|
+| 0 hoặc 1 | `ConnectionString1` | `Cargill` (Hà Nam) |
+| 2 | `ConnectionString2` | `Cargill_LongAn` |
+| **3** (mặc định n8n) | `ConnectionString3` | `Cargill_BinhDinh` |
+| 4 | `ConnectionString` | `Cargill_BinhDuong_v2` (CMS này) |
+
+`GET /api/vehicleaudio/GetListNoAudio?LocationType=3` — booking chưa có audio, cùng cách chọn DB.
+
+Hàm chọn DB: `WEB.CMS/Common/BranchConnectionResolver.cs` (dùng lại được cho API khác).
+URL public file: `RegistrationConsumer:PublicBaseUrl` + `/uploads/audio/yyyy/MM/dd/...`.
+
 ## 3. Luồng xử lý (Sequence)
 
 ```mermaid

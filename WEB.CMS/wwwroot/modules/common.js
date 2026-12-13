@@ -71,6 +71,10 @@ var _global_function = {
     DateTimeDotNetToString: function (date_string, has_time = false) {
         //"2024-08-28T09:15:09.43Z"
         var date = new Date(date_string)
+        if (typeof cmsFmtDate === 'function') {
+            if (has_time == true && typeof cmsFmtDateTime === 'function') return cmsFmtDateTime(date);
+            return cmsFmtDate(date);
+        }
         var text = ("0" + date.getDate()).slice(-2) + '/' + ("0" + (date.getMonth() + 1)).slice(-2) + '/' + date.getFullYear();
         if (has_time == true) {
             var time_text = + ' ' + (date.getHours()) + ':' + (("0" + date.getMinutes()).slice(-2))
@@ -100,6 +104,7 @@ var _global_function = {
         return text;
     },
     GetDayTextDateRangePicker: function (date) {
+        if (typeof cmsFmtDate === 'function') return cmsFmtDate(date);
         var text = ("0" + date.getDate()).slice(-2) + '/' + ("0" + (date.getMonth() + 1)).slice(-2) + '/' + date.getFullYear();
 
         return text;

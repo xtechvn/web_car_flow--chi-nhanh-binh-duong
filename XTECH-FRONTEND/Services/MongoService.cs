@@ -1,9 +1,5 @@
-﻿using Microsoft.AspNetCore.Razor.TagHelpers;
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Conventions;
+﻿using MongoDB.Bson;
 using MongoDB.Driver;
-using MongoDB.Driver.Core.Events;
-using Newtonsoft.Json;
 using XTECH_FRONTEND.IRepositories;
 using XTECH_FRONTEND.Model;
 using XTECH_FRONTEND.Utilities;
@@ -12,22 +8,27 @@ namespace XTECH_FRONTEND.Services
 {
     public class MongoService : IMongoService
     {
-
         private readonly IConfiguration _configuration;
-        // MongoClient tự quản lý connection pool, phải dùng chung 1 instance cho cả app
-        private readonly MongoClient _client;
-        public MongoService(IConfiguration configuration)
+        private readonly IMongoClient _client;
+        private readonly ILogger<MongoService> _logger;
+
+        public MongoService(
+            IConfiguration configuration,
+            IMongoClient client,
+            ILogger<MongoService> logger)
         {
             _configuration = configuration;
-            string url = "mongodb://" + _configuration["MongoServer:user"] + ":" + _configuration["MongoServer:pwd"] + "@" + _configuration["MongoServer:Host"] + ":" + _configuration["MongoServer:Port"];
-            _client = new MongoClient(url);
+            _client = client;
+            _logger = logger;
         }
+
         public async Task<long> Insert(RegistrationRecord model)
         {
             try
             {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
                 IMongoDatabase db = _client.GetDatabase(_configuration["MongoServer:catalog_log"]);
-                RegistrationRecord log = new RegistrationRecord()
+                var log = new RegistrationRecord
                 {
                     _id = ObjectId.GenerateNewId().ToString(),
                     PhoneNumber = model.PhoneNumber,
@@ -39,25 +40,52 @@ namespace XTECH_FRONTEND.Services
                     RegistrationTime = model.RegistrationTime,
                     ZaloStatus = model.ZaloStatus,
                     Camp = model.Camp
-
                 };
-                IMongoCollection<RegistrationRecord> affCollection = db.GetCollection<RegistrationRecord>(_configuration["MongoServer:Data_Car"]);
-                await affCollection.InsertOneAsync(log);
+                var collection = db.GetCollection<RegistrationRecord>(_configuration["MongoServer:Data_Car"]);
+                await collection.InsertOneAsync(log, cancellationToken: cts.Token);
                 return model.QueueNumber;
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("Insert - MongoService: " + ex.Message);
+                _logger.LogWarning(ex, "Mongo Insert lỗi biển {Plate}", model.PlateNumber);
+                throw;
             }
+        }
+
+        /// <summary>Ghi Mongo kèm retry nền — dùng chung 1 MongoClient (pool giữ ấm).</summary>
+        public async Task<long> InsertWithRetryAsync(RegistrationRecord model, int maxAttempts = 5)
+        {
+            Exception? last = null;
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                try
+                {
+                    var result = await Insert(model);
+                    if (result > 0) return result;
+                }
+                catch (Exception ex)
+                {
+                    last = ex;
+                    _logger.LogWarning("Mongo Insert attempt {Attempt}/{Max}: {Msg}",
+                        attempt, maxAttempts, Short(ex.Message));
+                }
+
+                if (attempt < maxAttempts)
+                    await Task.Delay(TimeSpan.FromSeconds(2 + attempt * 2));
+            }
+
+            _ = Task.Run(() => LogHelper.InsertLogTelegram(
+                $"Mongo Insert lỗi: {model.PlateNumber} số {model.QueueNumber} — " +
+                $"{last?.GetType().Name ?? "Error"}: {Short(last?.Message)} (sau {maxAttempts} lần)"));
             return 0;
         }
+
         public async Task<int> CheckPlateNumber(string PlateNumber)
         {
-            var list_data = new List<RegistrationRecord>();
             try
             {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
                 IMongoDatabase db = _client.GetDatabase(_configuration["MongoServer:catalog_log"]);
-
                 var todayStart = DateTime.Today;
                 var cutoffTime = todayStart.AddHours(18);
                 var collection = db.GetCollection<RegistrationRecord>(_configuration["MongoServer:Data_Car"]);
@@ -65,19 +93,16 @@ namespace XTECH_FRONTEND.Services
                 filter &= Builders<RegistrationRecord>.Filter.Eq(n => n.PlateNumber, PlateNumber);
                 filter &= Builders<RegistrationRecord>.Filter.Gte("RegistrationTime", cutoffTime.AddDays(-1));
                 filter &= Builders<RegistrationRecord>.Filter.Lte("RegistrationTime", cutoffTime);
-                list_data = collection.Find(filter).ToList();
-                if (list_data != null && list_data.Count > 0)
-                {
-                    return  1;
-                }
-                return 0;
+                var list_data = await collection.Find(filter).ToListAsync(cts.Token);
+                return list_data != null && list_data.Count > 0 ? 1 : 0;
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("CheckPlateNumber - MongoService. " + JsonConvert.SerializeObject(ex));
+                _logger.LogWarning(ex, "CheckPlateNumber Mongo lỗi");
             }
             return 0;
         }
+
         public List<RegistrationRecordMongo> GetList()
         {
             var list = new List<RegistrationRecordMongo>();
@@ -86,29 +111,31 @@ namespace XTECH_FRONTEND.Services
                 var now = DateTime.Now;
                 var expireAt = new DateTime(now.Year, now.Month, now.Day, 17, 55, 0);
                 IMongoDatabase db = _client.GetDatabase(_configuration["MongoServer:catalog_log"]);
-      
                 var collection = db.GetCollection<RegistrationRecordMongo>(_configuration["MongoServer:Data_Car"]);
                 var filter = Builders<RegistrationRecordMongo>.Filter.Empty;
                 if (now >= expireAt)
-                {
                     filter &= Builders<RegistrationRecordMongo>.Filter.Gte("RegistrationTime", expireAt);
-                }
                 else
-                {
                     filter &= Builders<RegistrationRecordMongo>.Filter.Gte("RegistrationTime", expireAt.AddDays(-1));
-                }
 
-                var S = Builders<RegistrationRecordMongo>.Sort.Ascending("QueueNumber");
-                list = collection.Find(filter).Sort(S).ToList();
+                list = collection.Find(filter)
+                    .Sort(Builders<RegistrationRecordMongo>.Sort.Ascending("QueueNumber"))
+                    .Limit(500)
+                    .ToList();
                 return list;
-
             }
             catch (Exception ex)
             {
-
-                LogHelper.InsertLogTelegram("GetList - MongoService. " + JsonConvert.SerializeObject(ex));
+                _logger.LogWarning(ex, "GetList Mongo lỗi");
+                _ = Task.Run(() => LogHelper.InsertLogTelegram("GetList - MongoService: " + Short(ex.Message)));
             }
             return list;
+        }
+
+        private static string Short(string? msg)
+        {
+            if (string.IsNullOrEmpty(msg)) return "(không có message)";
+            return msg.Length <= 200 ? msg : msg.Substring(0, 200) + "...";
         }
     }
 }

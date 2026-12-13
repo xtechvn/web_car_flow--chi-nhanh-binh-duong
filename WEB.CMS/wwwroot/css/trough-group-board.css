@@ -1,0 +1,154 @@
+/* Board nhóm máng — chỉ đọc, tab 1-2 / 3-4 / 5-6 */
+.tgb-page .cms-head {
+    margin-bottom: 16px;
+}
+
+.tgb-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 16px;
+}
+
+.tgb-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border: 1px solid #d0d5dd;
+    border-radius: 10px;
+    background: #fff;
+    color: #667085;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+
+.tgb-tab:hover {
+    border-color: #98a2b3;
+    color: #344054;
+}
+
+.tgb-tab.is-active {
+    background: #5b6b2f;
+    border-color: #5b6b2f;
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+}
+
+.tgb-tab__count {
+    font-weight: 700;
+    margin-left: 2px;
+    opacity: 0.95;
+}
+
+.tgb-tab__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    opacity: .95;
+}
+
+.tgb-tab__icon svg {
+    display: block;
+}
+
+.tgb-table-wrap {
+    background: #fff;
+    border: 1px solid #eaecf0;
+    border-radius: 12px;
+    overflow: auto;
+}
+
+.tgb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.tgb-table thead th {
+    background: #f9fafb;
+    color: #344054;
+    font-weight: 600;
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid #eaecf0;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+
+.tgb-table .th-sub {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: #98a2b3;
+}
+
+.tgb-table tbody td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #f2f4f7;
+    color: #101828;
+    vertical-align: middle;
+}
+
+.tgb-table tbody tr:hover td {
+    background: #fafafa;
+}
+
+.tgb-table .tgb-plate {
+    color: #1570ef;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.tgb-table .tgb-obd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tgb-table .tgb-obd-chip {
+    display: inline-block;
+    padding: 4px 10px;
+    border: 1px solid #86efac;
+    border-radius: 999px;
+    background: #f0fdf4;
+    color: #166534;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tgb-table .tgb-mang {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #0369a1;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.tgb-table .tgb-note {
+    color: #475467;
+    max-width: 220px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.tgb-table .tgb-empty td {
+    text-align: center;
+    color: #98a2b3;
+    padding: 28px 14px;
+}
+
+@media (max-width: 900px) {
+    .tgb-tab {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}

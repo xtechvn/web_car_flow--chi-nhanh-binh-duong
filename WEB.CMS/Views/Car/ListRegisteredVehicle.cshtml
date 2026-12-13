@@ -23,15 +23,16 @@
     <thead>
         <tr>
             <th class="pin pin-stt">STT</th>
-            <th class="pin pin-time">Giờ đăng ký online</th>
-            <th class="pin pin-plate">Biển số xe</th>
-            <th class="text-left">Tên khách hàng (Trại, đại lý)</th>
-            <th>Tên lái xe</th>
-            <th>Tải trọng xe (kg)</th>
-            <th>Ghi chú</th>
-            <th>BV ghi chú</th>
-            <th>TT đăng kiểm</th>
-            <th>Tình trạng xe</th>
+            <th class="pin pin-time th-stack">Giờ đăng ký<br /><span class="th-sub">online</span></th>
+            <th class="pin pin-plate th-stack">Biển số<br /><span class="th-sub">xe</span></th>
+            <th class="text-left th-stack">Mã số<br /><span class="th-sub">khách hàng</span></th>
+            <th class="th-stack">Tên lái xe<br /><span class="th-sub">+ SĐT</span></th>
+            <th class="th-stack">Tải trọng xe<br /><span class="th-sub">(kg)</span></th>
+            <th class="th-stack">KH<br /><span class="th-sub">ghi chú</span></th>
+            <th class="th-stack">BV<br /><span class="th-sub">ghi chú</span></th>
+            <th class="th-stack">TT<br /><span class="th-sub">đăng kiểm</span></th>
+            <th class="th-stack">Tình trạng<br /><span class="th-sub">xe</span></th>
+            <th class="th-stack">Phân loại<br /><span class="th-sub">(bao/xá)</span></th>
         </tr>
     </thead>
     <tbody id="dataBody-@ViewBag.type">
@@ -40,12 +41,12 @@
             @foreach (var item in Model)
             {
                 var timeVal = item.RegisterDateOnline != null
-                    ? ((DateTime)item.RegisterDateOnline).ToString("HH:mm dd/MM/yyyy")
+                    ? ((DateTime)item.RegisterDateOnline).ToString(CmsDateDisplay.DateTimeFormat)
                     : "";
                 <tr class="CartoFactory_@item.Id" data-queue="@timeVal">
                     <td class="pin pin-stt">@item.RecordNumber</td>
                     <td class="pin pin-time">@timeVal</td>
-                    <td class="pin pin-plate"><b>@item.VehicleNumber</b></td>
+                    <td class="pin pin-plate em-plate"><b>@item.VehicleNumber</b></td>
                     <td class="name-td text-left">@item.CustomerName</td>
                     <td>
                         <div>@item.DriverName</div>
@@ -84,6 +85,9 @@
                                 @item.VehicleStatusName
                             </button>
                         </div>
+                    </td>
+                    <td>
+                        @(item.GoodsType == 1 ? "Hàng xá" : item.GoodsType == 0 ? "Hàng bao" : "")
                     </td>
                 </tr>
             }

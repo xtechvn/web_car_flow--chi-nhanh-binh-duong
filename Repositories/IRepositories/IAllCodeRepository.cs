@@ -1,4 +1,4 @@
-﻿using Entities.Models;
+using Entities.Models;
 using Entities.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -27,5 +27,13 @@ namespace Repositories.IRepositories
         Task<long> UpdateAllCode(AllCode model);
         Task<long> InsertAllcode(AllCode model);
         Task<long> UpdateResetTime(int Id, DateTime? time);
+        Task<decimal> GetVehicleWeightMaxRatio();
+        Task<AllCode> EnsureVehicleWeightMaxRatio();
+        Task<long> UpdateVehicleWeightMaxRatio(int id, decimal ratio);
+
+        /// <summary>Pattern ngày: dd/MM/yyyy hoặc dd/MM/yy (đồng bộ CmsDateDisplay).</summary>
+        Task<string> GetDateDisplayFormat();
+        Task<AllCode> EnsureDateDisplayFormat();
+        Task<long> UpdateDateDisplayFormat(int id, string format);
     }
 }

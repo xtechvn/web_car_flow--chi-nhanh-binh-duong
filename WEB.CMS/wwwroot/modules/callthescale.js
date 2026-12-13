@@ -1,52 +1,86 @@
 $(document).ready(function () {
     _Call_The_Scale.init();
    
+    // Ấn loa → recheck biển↔audio → phát → hết audio → Đã vào cân (section Đã xử lý)
     $(document).on('click', '.open-audio', function (e) {
-        // 'this' chính là phần tử .open-audio được click
-        var $row = $(this).closest('tr');          // Tìm <tr> cha gần nhất
-        /*const $row = $currentBtn.closest('tr');*/
-        var id = 0;
-        if ($row.length) {
-            const classAttr = $row.attr('class');
-            const match = classAttr.match(/CartoFactory_(\d+)/);
-            if (match && match[1]) {
-                id = match[1];
-            }
-        }
-        // Kiểm tra ID hợp lệ
-        if (id === 0) {
-            console.error('Lỗi: Không tìm thấy ID hàng.');
+        e.preventDefault();
+        e.stopPropagation();
+        var $btn = $(this);
+        if ($btn.data('busy')) return;
+
+        var $row = $btn.closest('tr');
+        var id = _Call_The_Scale.resolveRowId($row);
+        if (!id) {
+            _msgalert.error('Không tìm thấy ID hàng');
             return;
         }
 
-        const audioPlayer = document.getElementById('myAudio_' + id);
-
-        if (audioPlayer) {
-            // 3. Vô hiệu hóa và ẩn CHỈ nút hiện tại đang được click
-
-            // Vô hiệu hóa tất cả các nút còn lại (nếu bạn muốn)
-            $('.open-audio').prop('disabled', true);
-            $('.open-audio').hide();
-            // Phát âm thanh
-            audioPlayer.play();
-
-            // 4. Bật lại nút khi phát xong (Sử dụng sự kiện 'onended' của Audio HTML5)
-            audioPlayer.onended = function () {
-
-                // Bật lại các nút khác
-                $('.open-audio').prop('disabled', false);
-                $('.open-audio').show();
-                console.log(`✅ Đọc xong ID ${id}, nút đã bật lại.`);
-            };
-
-            // Xử lý lỗi phát (ví dụ: file không tồn tại)
-            audioPlayer.onerror = function () {
-                $('.open-audio').prop('disabled', false);
-                console.error(`❌ Lỗi phát âm thanh cho ID: ${id}`);
+        $btn.data('busy', true).prop('disabled', true);
+        $.ajax({
+            url: '/Car/EnsurePlateAudio',
+            type: 'POST',
+            data: { id: id, kind: 'scale' },
+            success: function (ensure) {
+                if (!ensure || ensure.status === 2) {
+                    $btn.data('busy', false).prop('disabled', false);
+                    _msgalert.error((ensure && ensure.msg) || 'Không kiểm tra được audio');
+                    return;
+                }
+                if (!ensure.ok) {
+                    $btn.data('busy', false).prop('disabled', false).removeClass('is-playing');
+                    _Call_The_Scale.showRegenButton($row, id);
+                    _msgalert.error(ensure.msg || 'Audio không khớp biển — đang gen lại');
+                    if (ensure.regenerating) {
+                        var $regen = $row.find('.regen-audio-scale');
+                        if ($regen.length) {
+                            $regen.data('busy', 1).prop('disabled', true).addClass('is-loading');
+                            _Call_The_Scale.pollAudioPathReady(id, $row, ensure.previousUrl || '', 0);
+                        }
+                    }
+                    return;
+                }
+                if (ensure.audioPath) {
+                    _Call_The_Scale.showSpeakerButton($row, ensure.audioPath);
+                }
+                _Call_The_Scale.playScaleAudioAfterEnsure($btn, $row, id);
+            },
+            error: function () {
+                $btn.data('busy', false).prop('disabled', false);
+                _msgalert.error('Lỗi kết nối khi kiểm tra audio');
             }
-        } else {
-            console.error(`Lỗi: Không tìm thấy thẻ audio có ID: myAudio_${id}`);
+        });
+    });
+
+    $(document).on('click', '.regen-audio-scale', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $btn = $(this);
+        if ($btn.prop('disabled') || $btn.data('busy') || $btn.hasClass('is-loading')) return;
+        var $row = $btn.closest('tr');
+        var id = parseInt($btn.attr('data-id') || _Call_The_Scale.resolveRowId($row) || '0', 10);
+        if (!id) {
+            _msgalert.error('Không xác định được xe');
+            return;
         }
+        $btn.data('busy', 1).prop('disabled', true).addClass('is-loading').attr('title', 'Đang tải audio…');
+        $.ajax({
+            url: '/Car/RegenerateScaleAudio',
+            type: 'POST',
+            data: { id: id },
+            success: function (res) {
+                if (!res || res.status !== 0) {
+                    _Call_The_Scale.clearRegenLoading($btn);
+                    _msgalert.error((res && res.msg) || 'Gen lại thất bại');
+                    return;
+                }
+                _msgalert.success(res.msg || 'Đã gửi gen lại audio');
+                _Call_The_Scale.pollAudioPathReady(id, $row, res.previousUrl || '', 0);
+            },
+            error: function () {
+                _Call_The_Scale.clearRegenLoading($btn);
+                _msgalert.error('Lỗi kết nối gen audio');
+            }
+        });
     });
     var input_Call_The_Scale_Chua_SL = document.getElementById("input_Call_The_Scale_Chua_SL");
     input_Call_The_Scale_Chua_SL.addEventListener("keypress", function (event) {
@@ -108,11 +142,6 @@ $(document).ready(function () {
                 .appendTo($ul);
         });
 
-        const $actions = $('<div class="actions"></div>');
-        $('<button class="cancel">Bỏ qua</button>').appendTo($actions);
-        $('<button class="confirm">Xác nhận</button>').appendTo($actions);
-        $menu.append($actions);
-        
         // --- 🔧 Tính toán vị trí Absolute Portal ---
         $menu.css({
             position: 'absolute',
@@ -164,80 +193,58 @@ $(document).ready(function () {
         });
     });
 
-    // Click chọn item
     $(document).on('click', '.dropdown-menu li', function (e) {
         e.stopPropagation();
         $(this).closest('ul').find('li').removeClass('active');
         $(this).addClass('active');
-    });
-
-    // Bỏ qua
-    $(document).on('click', '.dropdown-menu .actions .cancel', function (e) {
-        e.stopPropagation();
-        closeMenu();
-    });
-
-    // ✅ Xác nhận – đổi text + class cho button
-    $(document).on('click', '.dropdown-menu .actions .confirm', function (e) {
-        e.stopPropagation();
         if ($menu && $currentBtn) {
-            const $active = $menu.find('li.active');
-            if ($active.length) {
-                const text = $active.text();
-                const val_TT = $active.attr('data-value');
-                const $row = $currentBtn.closest('tr');
-                let id_row = 0;
-                if ($row.length) {
-                    const classAttr = $row.attr('class');
-                    const match = classAttr.match(/CartoFactory_(\d+)/);
-                    if (match && match[1]) {
-                        id_row = match[1];
-                    }
+            const $active = $(this);
+            const text = $active.text();
+            const val_TT = $active.attr('data-value');
+            const $row = $currentBtn.closest('tr');
+            let id_row = 0;
+            if ($row.length) {
+                const classAttr = $row.attr('class');
+                const match = classAttr.match(/CartoFactory_(\d+)/);
+                if (match && match[1]) {
+                    id_row = match[1];
                 }
-
-                const cls = $active.attr('class').split(/\s+/)
-                    .filter(c => c !== 'active')[0] || '';
-
-                var Status_type = 0;
-                $.ajax({
-                    url: "/Car/UpdateStatus",
-                    type: "post",
-                    data: { id: id_row, status: val_TT, type: 3 },
-                    success: function (result) {
-                        status_type = result.status;
-                        if (result.status == 0) {
-                            $currentBtn
-                                .text(text)
-                                .removeClass(function (_, old) {
-                                    return (old.match(/(^|\s)status-\S+/g) || []).join(' ');
-                                }) // xoá các class status- cũ
-                                .addClass(cls); // gắn class mới (status-arrived, status-blank…)
-
-
-                            if (val_TT == 1) {
-                                $('#dataBody-1').find('.CartoFactory_' + id_row).remove();
-
-
-                            } else {
-                                $('#dataBody-0-0').find('.CartoFactory_' + id_row).remove();
-                                $('#dataBody-0-1').find('.CartoFactory_' + id_row).remove();
-
-                            }
-                        }
-                        if (result.status == 0) {
-                            _msgalert.success(result.msg)
-                            $.magnificPopup.close();
-                        } else {
-                            _msgalert.error(result.msg)
-                        }
-                    },
-                    error: function (XMLHttpRequest, textStatus, errorThrown) {
-                        console.log("Status: " + textStatus);
-                    }
-                });
-                
-                
             }
+
+            const cls = $active.attr('class').split(/\s+/)
+                .filter(c => c !== 'active')[0] || '';
+
+            $.ajax({
+                url: "/Car/UpdateStatus",
+                type: "post",
+                data: { id: id_row, status: val_TT, type: 3 },
+                success: function (result) {
+                    if (result.status == 0) {
+                        $currentBtn
+                            .text(text)
+                            .removeClass(function (_, old) {
+                                return (old.match(/(^|\s)status-\S+/g) || []).join(' ');
+                            })
+                            .addClass(cls);
+
+                        if (val_TT == 1) {
+                            $('#dataBody-1').find('.CartoFactory_' + id_row).remove();
+                        } else {
+                            // Đã vào cân (#17/#30): rời bảng chờ, refresh bảng đã xử lý
+                            $('#dataBody-0-0').find('.CartoFactory_' + id_row).remove();
+                            $('#dataBody-0-1').find('.CartoFactory_' + id_row).remove();
+                            _Call_The_Scale.ListCallTheScale_Da_SL();
+                        }
+                        _msgalert.success(result.msg)
+                        $.magnificPopup.close();
+                    } else {
+                        _msgalert.error(result.msg)
+                    }
+                },
+                error: function (XMLHttpRequest, textStatus, errorThrown) {
+                    console.log("Status: " + textStatus);
+                }
+            });
         }
         closeMenu();
     });
@@ -296,29 +303,35 @@ $(document).ready(function () {
     // Hàm render row
     function renderRow_Da_SL(item) {
         var date = new Date(item.processingIsLoadingDate);
-        let formatted =
+        let formatted = (typeof cmsFmtDateTime === 'function') ? cmsFmtDateTime(date) : (
             String(date.getHours()).padStart(2, '0') + ":" +
             String(date.getMinutes()).padStart(2, '0') + " " +
             String(date.getDate()).padStart(2, '0') + "/" +
             String(date.getMonth() + 1).padStart(2, '0') + "/" +
-            date.getFullYear();
+            date.getFullYear());
         var date2 = new Date(item.registerDateOnline);
-        let formatted2 =
+        let formatted2 = (typeof cmsFmtDateTime === 'function') ? cmsFmtDateTime(date2) : (
             String(date2.getHours()).padStart(2, '0') + ":" +
             String(date2.getMinutes()).padStart(2, '0') + " " +
             String(date2.getDate()).padStart(2, '0') + "/" +
             String(date2.getMonth() + 1).padStart(2, '0') + "/" +
-            date2.getFullYear();
+            date2.getFullYear());
+        var audioPath = (item.audioPath || '').trim();
+        var stt = (item.loadingOrder != null && Number(item.loadingOrder) > 0)
+            ? item.loadingOrder
+            : (item.displayStt != null ? item.displayStt : item.recordNumber);
+        var weightMax = item.vehicleWeightMax != null ? item.vehicleWeightMax : item.VehicleWeightMax;
         return `
-        <tr class="CartoFactory_${item.id}" data-queue="${formatted}" >
-            <td>${item.recordNumber}</td>
+        <tr class="CartoFactory_${item.id}" data-queue="${formatted}" data-id="${item.id}" data-audio-path="${audioPath.replace(/"/g, '&quot;')}" data-plate="${String(item.vehicleNumber || '').replace(/"/g, '&quot;')}" data-weight-max="${weightMax != null ? weightMax : ''}">
+            <td>${stt}</td>
             <td>${formatted2}</td>
             <td>${item.customerName}</td>
             <td>${item.driverName}</td>
             <td>${item.phoneNumber}</td>
-            <td>${item.vehicleNumber}</td>
+            <td class="em-plate">${item.vehicleNumber}</td>
+            <td class="em-weight-max js-insp-weight-max text-center">${fmtKg(weightMax)}</td>
             <td>${item.loadTypeName}</td>
-            <td>
+            <td class="td-status text-center">
                 <div class="status-dropdown">
                     <button class="dropdown-toggle " data-options='${jsonString}'>
                         ${item.vehicleWeighingTypeName}
@@ -326,29 +339,35 @@ $(document).ready(function () {
                 </div>
 
             </td>
-            <td> <button class="open-audio">
-                                <span class="icon "><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>
-                            <audio id="myAudio_${item.id}" controls style="display:none!important;">
-                                                                    <source src="${item.audioPath}" type="audio/mpeg" />
-                                                                </audio>
-                            </button></td>
+            ${_Call_The_Scale.buildLoaCellHtml(item.id, audioPath)}
         </tr>`;
+    }
+    function fmtKg(n) {
+        var v = Number(n);
+        if (!v || isNaN(v) || v <= 0) return '';
+        return Math.round(v).toLocaleString('en-US');
     }
     function renderRow(item) {
         var date = new Date(item.processingIsLoadingDate);
-        let formatted =
+        let formatted = (typeof cmsFmtDateTime === 'function') ? cmsFmtDateTime(date) : (
             String(date.getHours()).padStart(2, '0') + ":" +
             String(date.getMinutes()).padStart(2, '0') + " " +
             String(date.getDate()).padStart(2, '0') + "/" +
             String(date.getMonth() + 1).padStart(2, '0') + "/" +
-            date.getFullYear();
+            date.getFullYear());
+        var audioPath = (item.audioPath || '').trim();
+        var stt = (item.loadingOrder != null && Number(item.loadingOrder) > 0)
+            ? item.loadingOrder
+            : (item.displayStt != null ? item.displayStt : item.recordNumber);
+        var weightMax = item.vehicleWeightMax != null ? item.vehicleWeightMax : item.VehicleWeightMax;
         return `
-        <tr class="CartoFactory_${item.id}" data-queue="${formatted}" >
-            <td>${item.recordNumber}</td>
-           <td>${item.vehicleNumber}</td>
+        <tr class="CartoFactory_${item.id}" data-queue="${formatted}" data-id="${item.id}" data-audio-path="${audioPath.replace(/"/g, '&quot;')}" data-weight-max="${weightMax != null ? weightMax : ''}">
+            <td>${stt}</td>
+           <td class="em-plate">${item.vehicleNumber}</td>
+            <td class="em-weight-max js-insp-weight-max text-center">${fmtKg(weightMax)}</td>
             <td>${item.phoneNumber}</td>
             <td>${item.loadTypeName}</td>
-            <td>
+            <td class="td-status text-center">
                 <div class="status-dropdown">
                     <button class="dropdown-toggle " data-options='${jsonString}'>
                         ${item.vehicleWeighingTypeName}
@@ -356,12 +375,7 @@ $(document).ready(function () {
                 </div>
 
             </td>
-            <td> <button class="open-audio">
-                                <span class="icon "><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>
-                                 <audio id="myAudio_${item.id}" controls style="display:none!important;">
-                                                                    <source src="${item.audioPath}" type="audio/mpeg" />
-                                                                </audio>
-                            </button></td>
+            ${_Call_The_Scale.buildLoaCellHtml(item.id, audioPath)}
         </tr>`;
     }
 
@@ -416,17 +430,23 @@ $(document).ready(function () {
         sortTable(); // sắp xếp lại ngay khi thêm
     });
     //sử lý đăng tải
+    // B2 Đã xử lý → B3 Chưa xử lý: append realtime (không F5)
     connection.off("ListProcessingIsLoading_Da_SL");
     connection.on("ListProcessingIsLoading_Da_SL", function (item) {
+        $('.CartoFactory_' + item.id).remove();
         if (item.loadType == 0) {
             const tbody = document.getElementById("dataBody-0-0");
-            tbody.insertAdjacentHTML("beforeend", renderRow(item));
-            sortTable(); 
+            if (tbody) {
+                tbody.insertAdjacentHTML("beforeend", renderRow(item));
+                sortTable();
+            }
         } else {
             const tbody = document.getElementById("dataBody-0-1");
-            tbody.insertAdjacentHTML("beforeend", renderRow(item));
-            sortTable(); 
-        }     
+            if (tbody) {
+                tbody.insertAdjacentHTML("beforeend", renderRow(item));
+                sortTable();
+            }
+        }
     });
     connection.off("ListProcessingIsLoading");
     connection.on("ListProcessingIsLoading", function (item) {
@@ -466,7 +486,177 @@ $(document).ready(function () {
     }
 });
 var _Call_The_Scale = {
+    _loaSpeakerSvg: '<span class="icon"><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>',
+    _loaRegenSvg: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3.5 12a8.5 8.5 0 0 1 14.7-5.8M20.5 12a8.5 8.5 0 0 1-14.7 5.8" stroke="#B54708" stroke-width="1.8" stroke-linecap="round"/><path d="M18.2 3.5V6.8H14.9M5.8 20.5V17.2H9.1" stroke="#B54708" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    resolveRowId: function ($row) {
+        if (!$row || !$row.length) return 0;
+        var id = parseInt($row.attr('data-id') || '0', 10);
+        if (id) return id;
+        var classAttr = $row.attr('class') || '';
+        var match = classAttr.match(/CartoFactory_(\d+)/);
+        return match && match[1] ? parseInt(match[1], 10) : 0;
+    },
+    buildLoaCellHtml: function (id, audioPath) {
+        var url = (audioPath || '').trim();
+        if (url) {
+            return '<td class="td-loa"><button class="open-audio" style="width:40px !important" title="Gọi loa vào cân">' +
+                _Call_The_Scale._loaSpeakerSvg +
+                '<audio id="myAudio_' + id + '" controls style="display:none!important;"><source src="' + url.replace(/"/g, '&quot;') + '" type="audio/mpeg" /></audio>' +
+                '</button></td>';
+        }
+        return '<td class="td-loa"><button type="button" class="regen-audio-scale" title="Chưa có audio — gen lại" data-id="' + id + '" style="width:40px;border:0;background:transparent;cursor:pointer;">' +
+            _Call_The_Scale._loaRegenSvg + '</button></td>';
+    },
+    showRegenButton: function ($row, id) {
+        if (!$row || !$row.length) return;
+        id = id || _Call_The_Scale.resolveRowId($row);
+        $row.attr('data-audio-path', '');
+        var $cell = $row.find('td.td-loa').first();
+        if (!$cell.length) $cell = $row.children('td').last();
+        $cell.html('<button type="button" class="regen-audio-scale" title="Chưa có audio — gen lại" data-id="' + id + '" style="width:40px;border:0;background:transparent;cursor:pointer;">' +
+            _Call_The_Scale._loaRegenSvg + '</button>');
+    },
+    showSpeakerButton: function ($row, audioPath) {
+        if (!$row || !$row.length) return;
+        var id = _Call_The_Scale.resolveRowId($row);
+        var url = (audioPath || '').trim();
+        $row.attr('data-audio-path', url);
+        var $cell = $row.find('td.td-loa').first();
+        if (!$cell.length) $cell = $row.children('td').last();
+        $cell.html('<button class="open-audio" style="width:40px !important" title="Gọi loa vào cân">' +
+            _Call_The_Scale._loaSpeakerSvg +
+            '<audio id="myAudio_' + id + '" controls style="display:none!important;"><source src="' + url.replace(/"/g, '&quot;') + '" type="audio/mpeg" /></audio>' +
+            '</button>');
+    },
+    /** Phát loa sau khi EnsurePlateAudio xác nhận URL khớp biển. */
+    playScaleAudioAfterEnsure: function ($btn, $row, id) {
+        $btn = $row.find('.open-audio').first();
+        if (!$btn.length) {
+            _Call_The_Scale.showRegenButton($row, id);
+            _msgalert.error('Chưa có audio gọi cân — bấm icon gen lại');
+            return;
+        }
+        var audioPlayer = document.getElementById('myAudio_' + id);
+        var src = '';
+        if (audioPlayer) {
+            var source = audioPlayer.querySelector('source');
+            src = ((source && source.getAttribute('src')) || audioPlayer.getAttribute('src') || $row.attr('data-audio-path') || '').trim();
+        } else {
+            src = ($row.attr('data-audio-path') || '').trim();
+        }
+        if (!src || !audioPlayer) {
+            _Call_The_Scale.showRegenButton($row, id);
+            _msgalert.error('Chưa có audio gọi cân — bấm icon gen lại');
+            return;
+        }
 
+        $('.open-audio.is-playing').removeClass('is-playing');
+        $btn.data('busy', true).prop('disabled', true).addClass('is-playing');
+
+        function moveToDaXuLy() {
+            $row.find('.status-dropdown .dropdown-toggle').text('Đã vào cân');
+            $('#dataBody-0-0').find('.CartoFactory_' + id).remove();
+            $('#dataBody-0-1').find('.CartoFactory_' + id).remove();
+            if (typeof _Call_The_Scale.ListCallTheScale_Da_SL === 'function') {
+                _Call_The_Scale.ListCallTheScale_Da_SL();
+            }
+        }
+
+        function applyDaVaoCan() {
+            $btn.removeClass('is-playing');
+            $.ajax({
+                url: '/Car/UpdateStatus',
+                type: 'post',
+                data: { id: id, status: 0, type: 3 },
+                success: function (result) {
+                    var msg = (result && result.msg) || '';
+                    var unchanged = /không thay đổi/i.test(msg);
+                    if (result && result.status == 0) {
+                        moveToDaXuLy();
+                        return;
+                    }
+                    // Đã là Đã vào cân: vẫn đưa xuống Đã xử lý, không toast đỏ
+                    if (unchanged) {
+                        moveToDaXuLy();
+                        $btn.data('busy', false).prop('disabled', false).removeClass('is-playing');
+                        return;
+                    }
+                    _msgalert.error(msg || 'Cập nhật tình trạng không thành công');
+                    $btn.data('busy', false).prop('disabled', false).removeClass('is-playing');
+                },
+                error: function () {
+                    _msgalert.error('Không cập nhật được tình trạng, vui lòng thử lại');
+                    $btn.data('busy', false).prop('disabled', false).removeClass('is-playing');
+                }
+            });
+        }
+
+        var finished = false;
+        var finishOk = function () {
+            if (finished) return;
+            finished = true;
+            applyDaVaoCan();
+        };
+        var finishFail = function () {
+            if (finished) return;
+            finished = true;
+            $btn.data('busy', false).prop('disabled', false).removeClass('is-playing');
+            _Call_The_Scale.showRegenButton($row, id);
+            _msgalert.error('Lỗi phát audio — gen lại');
+        };
+        audioPlayer.onended = finishOk;
+        audioPlayer.onerror = finishFail;
+        try {
+            audioPlayer.pause();
+            audioPlayer.currentTime = 0;
+            var p = audioPlayer.play();
+            if (p && typeof p.then === 'function') {
+                p.catch(function () { finishFail(); });
+            }
+            setTimeout(function () {
+                if (!finished && audioPlayer.paused && audioPlayer.currentTime === 0) finishFail();
+            }, 8000);
+        } catch (ex) {
+            console.error(ex);
+            finishFail();
+        }
+    },
+    clearRegenLoading: function ($btn) {
+        if (!$btn || !$btn.length) return;
+        $btn.data('busy', 0).prop('disabled', false)
+            .removeClass('is-loading')
+            .css('opacity', 1)
+            .attr('title', 'Chưa có audio — gen lại');
+    },
+    pollAudioPathReady: function (id, $row, previousUrl, attempt) {
+        var maxAttempts = 20; // ~60s
+        if (attempt >= maxAttempts) {
+            var $btns = id
+                ? $('.CartoFactory_' + id).find('.regen-audio-scale')
+                : $row.find('.regen-audio-scale');
+            _Call_The_Scale.clearRegenLoading($btns);
+            _msgalert.error('Hết thời gian chờ audio — thử gen lại sau');
+            return;
+        }
+        setTimeout(function () {
+            $.ajax({
+                url: '/Car/GetAudioPathStatus',
+                type: 'GET',
+                data: { id: id, previousUrl: previousUrl || '' },
+                success: function (res) {
+                    if (res && res.ready && res.audioPath) {
+                        _Call_The_Scale.showSpeakerButton($row, res.audioPath);
+                        _msgalert.success('Audio gọi cân đã sẵn sàng');
+                        return;
+                    }
+                    _Call_The_Scale.pollAudioPathReady(id, $row, previousUrl, attempt + 1);
+                },
+                error: function () {
+                    _Call_The_Scale.pollAudioPathReady(id, $row, previousUrl, attempt + 1);
+                }
+            });
+        }, 3000);
+    },
 
     // ✅ Hàm cập nhật input trạng thái máng
     updateMangStatus: function (mangIndex, statusText) {

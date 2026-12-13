@@ -1,265 +1,378 @@
-﻿@using Entities.ViewModels.Car;
-@using Entities.Models;
+@using Entities.Models
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Cấu hình";
     var LOAD_TYPE = (List<AllCode>)ViewBag.TIME_RESET;
+    var WEIGHT_RATIO = ViewBag.WEIGHT_RATIO as AllCode;
+    decimal weightRatioValue = 1.1m;
+    if (ViewBag.WEIGHT_RATIO_VALUE != null)
+    {
+        decimal.TryParse(Convert.ToString(ViewBag.WEIGHT_RATIO_VALUE), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out weightRatioValue);
+    }
+    var DATE_FORMAT_ROW = ViewBag.DATE_FORMAT_ROW as AllCode;
+    var dateFormat = (ViewBag.DATE_FORMAT as string) ?? "dd/MM/yyyy";
+    var isShortYear = dateFormat == "dd/MM/yy";
+    var cutOffId = (LOAD_TYPE != null && LOAD_TYPE.Count > 0) ? LOAD_TYPE[0].Id : 0;
+    var cutOffLabel = (LOAD_TYPE != null && LOAD_TYPE.Count > 0) ? (LOAD_TYPE[0].Description ?? "Cut-off time") : "Cut-off time";
+    var cutOffTime = (LOAD_TYPE != null && LOAD_TYPE.Count > 0 && LOAD_TYPE[0].UpdateTime.HasValue)
+        ? LOAD_TYPE[0].UpdateTime.Value.ToString("HH:mm")
+        : "";
+    var cutOffTimeFull = (LOAD_TYPE != null && LOAD_TYPE.Count > 0 && LOAD_TYPE[0].UpdateTime.HasValue)
+        ? LOAD_TYPE[0].UpdateTime.Value.ToString("HH:mm:ss")
+        : "—";
 }
 <style>
-
+    .cfg-page {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 24px 16px 40px;
+    }
+    .cfg-page .table-head {
+        margin-top: 0;
+        margin-bottom: 20px;
+        padding-top: 4px;
+    }
+    .cfg-section {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        margin-bottom: 16px;
+        overflow: hidden;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    .cfg-section__head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 20px;
+        border-bottom: 1px solid #f3f4f6;
+        background: #fafafa;
+    }
+    .cfg-section__title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        color: #111827;
+        line-height: 1.3;
+    }
+    .cfg-section__desc {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #6b7280;
+        line-height: 1.45;
+    }
+    .cfg-section__body {
+        padding: 18px 20px;
+    }
+    .cfg-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+    }
+    .cfg-label {
+        min-width: 140px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #374151;
+    }
+    .cfg-value {
+        font-size: 15px;
+        font-weight: 700;
+        color: #111827;
+        font-variant-numeric: tabular-nums;
+    }
+    .cfg-actions {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+    .cfg-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid #d0d5dd;
+        background: #fff;
+        color: #344054;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    .cfg-btn:hover {
+        background: #f9fafb;
+        border-color: #98a2b3;
+    }
+    .cfg-btn--primary {
+        background: #3b8a2f;
+        border-color: #3b8a2f;
+        color: #fff;
+    }
+    .cfg-btn--primary:hover {
+        background: #2f7226;
+        border-color: #2f7226;
+        color: #fff;
+    }
+    .cfg-btn--ghost {
+        background: transparent;
+        border-color: transparent;
+        color: #638C1C;
+        padding: 0 8px;
+    }
+    .cfg-btn--ghost:hover {
+        background: #f0f7ef;
+    }
+    .cfg-edit {
+        display: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+    }
+    .cfg-edit.is-open {
+        display: flex;
+    }
+    .cfg-view.is-hidden {
+        display: none !important;
+    }
+    .cfg-input {
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid #d0d5dd;
+        border-radius: 8px;
+        font-size: 14px;
+        color: #111827;
+        background: #fff;
+        max-width: 140px;
+        box-sizing: border-box;
+    }
+    .cfg-input:focus {
+        outline: none;
+        border-color: #3b8a2f;
+        box-shadow: 0 0 0 3px rgba(59, 138, 47, 0.15);
+    }
+    .cfg-radio-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .cfg-radio {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 148px;
+        padding: 10px 14px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        color: #111827;
+        user-select: none;
+        transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+    .cfg-radio:hover {
+        border-color: #86b882;
+        background: #f7fbf6;
+    }
+    .cfg-radio:has(input:checked) {
+        border-color: #3b8a2f;
+        background: #f0f7ef;
+        box-shadow: 0 0 0 3px rgba(59, 138, 47, 0.12);
+    }
+    .cfg-radio input {
+        margin: 0;
+        accent-color: #3b8a2f;
+    }
+    .cfg-note {
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+        color: #475467;
+        font-size: 13px;
+        line-height: 1.55;
+    }
+    .cfg-note strong {
+        color: #111827;
+    }
+    .cfg-note ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+    }
+    .cfg-note li {
+        margin: 2px 0;
+    }
     .Zebra_DatePicker {
         background: #fff;
         border: 1px solid #aaa;
         border-radius: 4px;
-        box-shadow: 0px 0px 10px #ccc;
+        box-shadow: 0 0 10px #ccc;
         color: #222;
         font: 13px Tahoma, Arial, Helvetica, sans-serif;
-        padding: 5px 5px;
+        padding: 5px;
         position: absolute;
-        display: table;
-        *width: 255px;
-        z-index: 99999
+        z-index: 99999;
     }
-
-        .Zebra_DatePicker *, .Zebra_DatePicker *:after, .Zebra_DatePicker *:before {
-            box-sizing: content-box !important
-        }
-
-        .Zebra_DatePicker * {
-            padding: 0
-        }
-
-        .Zebra_DatePicker table {
-            border-collapse: collapse;
-            border-radius: 4px;
-            border-spacing: 0;
-            width: 100%
-        }
-
-        .Zebra_DatePicker th, .Zebra_DatePicker td {
-            border-radius: 4px;
-            padding: 5px;
-            cursor: pointer;
-            text-align: center;
-            min-width: 25px;
-            width: 25px
-        }
-
-        .Zebra_DatePicker .dp_body .dp_not_in_month {
-            color: #666
-        }
-
-        .Zebra_DatePicker .dp_body .dp_current {
-            color: #3a87ad
-        }
-
-        .Zebra_DatePicker .dp_body .dp_selected {
-            background: #337ab7;
-            color: #fff
-        }
-
-        .Zebra_DatePicker .dp_body .dp_disabled {
-            color: #bbb;
-            cursor: text
-        }
-
-            .Zebra_DatePicker .dp_body .dp_disabled.dp_current {
-                color: #b4d5e6
-            }
-
-        .Zebra_DatePicker .dp_body .dp_hover {
-            background: #dedede
-        }
-
-            .Zebra_DatePicker .dp_body .dp_hover.dp_time_control {
-                background-color: #dedede
-            }
-
-        .Zebra_DatePicker .dp_monthpicker td, .Zebra_DatePicker .dp_yearpicker td, .Zebra_DatePicker .dp_timepicker td {
-            width: 33.3333%
-        }
-
-        .Zebra_DatePicker .dp_timepicker .dp_disabled {
-            border: none;
-            color: #222;
-            font-size: 39px;
-            font-weight: bold
-        }
-
-        .Zebra_DatePicker .dp_time_separator div {
-            position: relative
-        }
-
-            .Zebra_DatePicker .dp_time_separator div:after {
-                content: ":";
-                color: #222;
-                font-size: 37px;
-                left: 100%;
-                position: absolute;
-                z-index: 1
-            }
-
-        .Zebra_DatePicker .dp_header {
-            margin-bottom: 5px
-        }
-
-
-        .Zebra_DatePicker .dp_footer {
-            margin-top: 5px
-        }
-
-            .Zebra_DatePicker .dp_footer .dp_icon {
-                width: 50%
-            }
-
-        .Zebra_DatePicker .dp_actions td {
-            border-radius: 4px
-        }
-
-        .Zebra_DatePicker .dp_actions .dp_caption {
-            font-weight: bold;
-            width: 100%
-        }
-
-        .Zebra_DatePicker .dp_actions .dp_previous, .Zebra_DatePicker .dp_actions .dp_next {
-            *padding: 0 10px
-        }
-
-        .Zebra_DatePicker .dp_actions .dp_hover {
-            background-color: #dedede
-        }
-
-        .Zebra_DatePicker .dp_daypicker th {
-            cursor: text;
-            font-weight: bold
-        }
-
-        .Zebra_DatePicker.dp_hidden {
-            display: none
-        }
-
-        .Zebra_DatePicker .dp_icon {
-            height: 16px;
-            background-image: url("images/icons/date.png");
-            background-repeat: no-repeat;
-            text-indent: -9999px;
-            text-indent: 0
-        }
-
-            .Zebra_DatePicker .dp_icon.dp_confirm {
-                background-position: center -123px
-            }
-
-            .Zebra_DatePicker .dp_icon.dp_view_toggler {
-                background-position: center -91px
-            }
-
-                .Zebra_DatePicker .dp_icon.dp_view_toggler.dp_calendar {
-                    background-position: center -59px
-                }
-
-    button.Zebra_DatePicker_Icon {
-        background: url("images/icons/date.png") no-repeat center top;
-        border: none;
-        cursor: pointer;
-        display: block;
-        height: 16px;
-        line-height: 0;
-        padding: 0;
-        position: absolute;
-        text-indent: -9000px;
-        width: 16px
+    .Zebra_DatePicker * { box-sizing: content-box !important; padding: 0; }
+    .Zebra_DatePicker table { border-collapse: collapse; width: 100%; }
+    .Zebra_DatePicker th, .Zebra_DatePicker td {
+        border-radius: 4px; padding: 5px; cursor: pointer; text-align: center; min-width: 25px; width: 25px;
     }
-
-        button.Zebra_DatePicker_Icon.Zebra_DatePicker_Icon_Disabled {
-            background-position: center -32px;
-            cursor: default
-        }
-
-    .icon-check {
-        cursor: pointer;
-        content: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="17" height="12" viewBox="0 0 17 12" fill="none"><path d="M15.9422 1.06754L5.94223 11.0675C5.88418 11.1256 5.81525 11.1717 5.73938 11.2032C5.66351 11.2347 5.58218 11.2508 5.50004 11.2508C5.41791 11.2508 5.33658 11.2347 5.2607 11.2032C5.18483 11.1717 5.1159 11.1256 5.05785 11.0675L0.682855 6.69254C0.565579 6.57526 0.499695 6.4162 0.499695 6.25035C0.499695 6.0845 0.565579 5.92544 0.682855 5.80816C0.80013 5.69088 0.95919 5.625 1.12504 5.625C1.29089 5.625 1.44995 5.69088 1.56723 5.80816L5.50004 9.74175L15.0579 0.18316C15.1751 0.0658843 15.3342 -1.2357e-09 15.5 0C15.6659 1.2357e-09 15.825 0.0658843 15.9422 0.18316C16.0595 0.300435 16.1254 0.459495 16.1254 0.625347C16.1254 0.7912 16.0595 0.95026 15.9422 1.06754Z" fill="%233A8245"/></svg>')
+    .Zebra_DatePicker .dp_body .dp_current { color: #3a87ad; }
+    .Zebra_DatePicker .dp_body .dp_selected { background: #337ab7; color: #fff; }
+    .Zebra_DatePicker .dp_body .dp_hover { background: #dedede; }
+    .Zebra_DatePicker .dp_timepicker .dp_disabled {
+        border: none; color: #222; font-size: 39px; font-weight: bold;
+    }
+    .Zebra_DatePicker .dp_time_separator div { position: relative; }
+    .Zebra_DatePicker .dp_time_separator div:after {
+        content: ":"; color: #222; font-size: 37px; left: 100%; position: absolute;
+    }
+    .Zebra_DatePicker.dp_hidden { display: none; }
+    @@media (max-width: 640px) {
+        .cfg-actions { margin-left: 0; width: 100%; }
+        .cfg-label { min-width: 0; width: 100%; }
+        .cfg-radio { min-width: calc(50% - 5px); }
     }
 </style>
-<main class="main-section">
 
-
+<main class="main-section cfg-page">
     <div class="table-head">
-        <a href="/" class="btn-back">
+        <a href="/" class="btn-back" title="Quay lại">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
                 <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="#344054" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
             </svg>
         </a>
-        <h2 class="table-title">Cấu hình</h2>
-
+        <h2 class="table-title">Cấu hình hệ thống</h2>
     </div>
 
+    <!-- 1. Cut-off time -->
+    <section class="cfg-section" id="cfg_cutoff">
+        <div class="cfg-section__head">
+            <div>
+                <h3 class="cfg-section__title">Cut-off time</h3>
+                <p class="cfg-section__desc">Mốc giờ chốt ngày nghiệp vụ cho đăng tải / xử lý xe.</p>
+            </div>
+        </div>
+        <div class="cfg-section__body">
+            <input type="hidden" id="Id" value="@cutOffId" />
+            <div class="cfg-row cfg-view" id="cutoff_view">
+                <span class="cfg-label">@cutOffLabel</span>
+                <span class="cfg-value" id="cutoff_text">@cutOffTimeFull</span>
+                <div class="cfg-actions">
+                    <button type="button" class="cfg-btn cfg-btn--ghost edit-time">Chỉnh sửa</button>
+                </div>
+            </div>
+            <div class="cfg-edit" id="cutoff_edit">
+                <span class="cfg-label">Giờ cut-off</span>
+                <input class="cfg-input form-control" id="ExpireDate" value="@cutOffTime" placeholder="HH:mm" />
+                <div class="cfg-actions">
+                    <button type="button" class="cfg-btn cfg-cancel-time">Hủy</button>
+                    <button type="button" class="cfg-btn cfg-btn--primary check-time">Lưu</button>
+                </div>
+            </div>
+            <div class="cfg-note">
+                <strong>Lưu ý nghiệp vụ</strong>
+                <ul>
+                    <li>Yêu cầu phát sinh <strong>sau</strong> cut-off time được xử lý vào ngày làm việc tiếp theo.</li>
+                    <li>Dữ liệu <strong>trước</strong> cut-off time tính cho ngày hiện tại.</li>
+                </ul>
+            </div>
+        </div>
+    </section>
 
-    <div class="table-wrapper">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th style="width:20%">Tên</th>
-                    <th style="width:25%">Thời gian</th>
-                    <th>Chức năng</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (LOAD_TYPE != null && LOAD_TYPE.Count > 0)
-                {
-                    <input id="Id" style="display:none;" value="@LOAD_TYPE[0].Id">
-                    <tr>
-                        @foreach (var item in LOAD_TYPE)
-                        {
-                            <td>@item.Description</td>
-                            <td>
+    <!-- 2. Hệ số trọng lượng -->
+    <section class="cfg-section" id="cfg_weight">
+        <div class="cfg-section__head">
+            <div>
+                <h3 class="cfg-section__title">Hệ số trọng lượng tối đa</h3>
+                <p class="cfg-section__desc">Công thức: <strong>K = J × hệ số</strong> (đăng kiểm).</p>
+            </div>
+        </div>
+        <div class="cfg-section__body">
+            <input type="hidden" id="WeightRatioId" value="@(WEIGHT_RATIO != null ? WEIGHT_RATIO.Id : 0)" />
+            <div class="cfg-row cfg-view" id="ratio_view">
+                <span class="cfg-label">Hệ số hiện tại</span>
+                <span class="cfg-value" id="weight_ratio_text">@weightRatioValue.ToString(System.Globalization.CultureInfo.InvariantCulture)</span>
+                <div class="cfg-actions">
+                    <button type="button" class="cfg-btn cfg-btn--ghost edit-ratio">Chỉnh sửa</button>
+                </div>
+            </div>
+            <div class="cfg-edit" id="ratio_edit">
+                <span class="cfg-label">Nhập hệ số</span>
+                <input class="cfg-input" id="WeightRatioValue" value="@weightRatioValue.ToString(System.Globalization.CultureInfo.InvariantCulture)" inputmode="decimal" />
+                <div class="cfg-actions">
+                    <button type="button" class="cfg-btn cfg-cancel-ratio">Hủy</button>
+                    <button type="button" class="cfg-btn cfg-btn--primary check-ratio">Lưu</button>
+                </div>
+            </div>
+            <div class="cfg-note">
+                Hệ số trọng lượng tối đa chỉ áp dụng khi <strong>thêm mới</strong>, <strong>cập nhật</strong> hoặc <strong>import đăng kiểm</strong>.
+                Không tính lại dữ liệu cũ.
+            </div>
+        </div>
+    </section>
 
-                                @item.UpdateTime.Value.ToString("HH:mm:ss")
-
-
-                            </td>
-
-                            <td>
-
-                                <div class="capnhat_time" style="display:none;">
-                                    <input class="form-control" id="ExpireDate" value="@LOAD_TYPE[0].UpdateTime.Value.ToString("HH:mm")">
-                                    <a class="cursor-pointer check-time" title="Lưu">
-                                        <i class="icon-check"></i>
-                                    </a>
-                                </div>
-
-                                <a class="cursor-pointer edit-time" title="Chỉnh sửa">
-                                    <i class="icon-edit"></i>
-                                </a>
-                            </td>
-                        }
-                    </tr>
-                }
-
-            </tbody>
-        </table>
-
-    </div>
-    <div>
-        📌 Mô tả  nghiệp vụ :
-    </div>
-    <div>
-        - Các yêu cầu phát sinh sau cut-off time sẽ được xử lý vào ngày làm việc tiếp theo.
-    </div>
-    <div>
-        - Dữ liệu trước cut-off time được tính cho ngày hiện tại.
-    </div>
+    <!-- 3. Format ngày -->
+    <section class="cfg-section" id="cfg_date">
+        <div class="cfg-section__head">
+            <div>
+                <h3 class="cfg-section__title">Format hiển thị ngày</h3>
+                <p class="cfg-section__desc">Áp dụng toàn hệ thống (danh sách xe, đăng kiểm, báo cáo…).</p>
+            </div>
+        </div>
+        <div class="cfg-section__body">
+            <input type="hidden" id="DateFormatId" value="@(DATE_FORMAT_ROW != null ? DATE_FORMAT_ROW.Id : 0)" />
+            <div class="cfg-row cfg-view" id="date_view">
+                <span class="cfg-label">Định dạng</span>
+                <span class="cfg-value" id="date_format_text">@(isShortYear ? "15/11/26" : "15/11/2026")</span>
+                <div class="cfg-actions">
+                    <button type="button" class="cfg-btn cfg-btn--ghost edit-date-format">Chỉnh sửa</button>
+                </div>
+            </div>
+            <div class="cfg-edit" id="date_edit">
+                <span class="cfg-label">Chọn format</span>
+                <div class="cfg-radio-group">
+                    <label class="cfg-radio">
+                        <input type="radio" name="DateFormatOption" value="dd/MM/yyyy" @(isShortYear ? "" : "checked=\"checked\"") />
+                        <span>15/11/2026</span>
+                    </label>
+                    <label class="cfg-radio">
+                        <input type="radio" name="DateFormatOption" value="dd/MM/yy" @(isShortYear ? "checked=\"checked\"" : "") />
+                        <span>15/11/26</span>
+                    </label>
+                </div>
+                <div class="cfg-actions">
+                    <button type="button" class="cfg-btn cfg-cancel-date-format">Hủy</button>
+                    <button type="button" class="cfg-btn cfg-btn--primary check-date-format">Lưu</button>
+                </div>
+            </div>
+            <div class="cfg-note">
+                Sau khi lưu, tải lại trang để thấy thay đổi trên toàn hệ thống.
+                Giờ kèm ngày vẫn theo dạng <strong>HH:mm</strong> + format đã chọn (ví dụ: 14:30 15/11/26).
+            </div>
+        </div>
+    </section>
 </main>
+
 <script src="~/js/jquery-2.1.4.min.js"></script>
 <script src="~/js/zebra_datepicker.min.js"></script>
 <script>
-
     $("#ExpireDate").Zebra_DatePicker({
-        format: 'H:i',   // hiển thị giờ:phút
-        view: 'time'     // chỉ bật chọn giờ & phút
+        format: 'H:i',
+        view: 'time'
     });
-
 </script>
 @section scripts {
-
-    <script src="~/modules/configuration.js" asp-append-version="true"></script>
-}  
+    <script src="~/modules/configuration.js?v=2" asp-append-version="true"></script>
+}

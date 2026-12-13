@@ -108,5 +108,30 @@ namespace DAL
                 throw;
             }
         }
+
+        public async Task<int> EnsureMenuPermission(int menuId, int permissionId)
+        {
+            try
+            {
+                using (var _DbContext = new EntityDataContext(_connection))
+                {
+                    var exists = await _DbContext.MenuPermissions
+                        .AnyAsync(x => x.MenuId == menuId && x.PermissionId == permissionId);
+                    if (exists) return 0;
+
+                    _DbContext.MenuPermissions.Add(new MenuPermission
+                    {
+                        MenuId = menuId,
+                        PermissionId = permissionId
+                    });
+                    return await _DbContext.SaveChangesAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("EnsureMenuPermission - MenuDAL: " + ex);
+                return -1;
+            }
+        }
     }
 }

@@ -23,5 +23,6 @@ namespace Repositories.IRepositories
         Task<IEnumerable<Permission>> GetListPermission();
         Task<IEnumerable<int>> GetSelectedPermissionList(int id);
         Task<long> SavePermission(MenuPermissionModel model);
+        Task<int> EnsureMenuPermission(string menuCode, string link, int permissionId);
     }
 }

@@ -1,9 +1,16 @@
 @using Entities.ViewModels.Car;
 @using Entities.Models;
+@using System.Linq;
 @{
     Layout = null;
     var AllCode = (List<AllCode>)ViewBag.AllCode;
-    var AllCode2 = (List<AllCode>)ViewBag.AllCode2;
+    var DiffClassifyCodes = ViewBag.DiffClassifyCodes as List<AllCode> ?? new List<AllCode>();
+    var isProcessed = ViewBag.type != null && (int)ViewBag.type == 1;
+    var enUs = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    @* Không HtmlEncode Unicode — WebUtility.HtmlEncode biến â→&#226; rồi JS .text() hiện nguyên entity *@
+    string H(string tip) => tip ?? "";
+    @* Thống nhất kg: 8,000 (en-US) — tránh lẫn 8.000 (vi-VN) *@
+    string FmtKg(decimal v) => Math.Round(v, 0).ToString("N0", enUs);
 }
 @model List<CartoFactoryModel>
 <style>
@@ -11,183 +18,319 @@
         cursor: pointer;
         content: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="17" height="12" viewBox="0 0 17 12" fill="none"><path d="M15.9422 1.06754L5.94223 11.0675C5.88418 11.1256 5.81525 11.1717 5.73938 11.2032C5.66351 11.2347 5.58218 11.2508 5.50004 11.2508C5.41791 11.2508 5.33658 11.2347 5.2607 11.2032C5.18483 11.1717 5.1159 11.1256 5.05785 11.0675L0.682855 6.69254C0.565579 6.57526 0.499695 6.4162 0.499695 6.25035C0.499695 6.0845 0.565579 5.92544 0.682855 5.80816C0.80013 5.69088 0.95919 5.625 1.12504 5.625C1.29089 5.625 1.44995 5.69088 1.56723 5.80816L5.50004 9.74175L15.0579 0.18316C15.1751 0.0658843 15.3342 -1.2357e-09 15.5 0C15.6659 1.2357e-09 15.825 0.0658843 15.9422 0.18316C16.0595 0.300435 16.1254 0.459495 16.1254 0.625347C16.1254 0.7912 16.0595 0.95026 15.9422 1.06754Z" fill="%233A8245"/></svg>')
     }
-
     .icon-cancel {
         cursor: pointer;
         content: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M7.41421 6L11.7071 1.70711C12.0976 1.31658 12.0976 0.683417 11.7071 0.292893C11.3166 -0.0976311 10.6834 -0.0976311 10.2929 0.292893L6 4.58579L1.70711 0.292893C1.31658 -0.0976311 0.683417 -0.0976311 0.292893 0.292893C-0.0976311 0.683417 -0.0976311 1.31658 0.292893 1.70711L4.58579 6L0.292893 10.2929C-0.0976311 10.6834 -0.0976311 11.3166 0.292893 11.7071C0.683417 12.0976 1.31658 12.0976 1.70711 11.7071L6 7.41421L10.2929 11.7071C10.6834 12.0976 11.3166 12.0976 11.7071 11.7071C12.0976 11.3166 12.0976 10.6834 11.7071 10.2929L7.41421 6Z" fill="%23FF0000"/></svg>');
     }
 </style>
-@if (Model != null && Model.Count > 0)
-{
-    <table class="data-table" id="ListCarCall-@ViewBag.type">
-        <thead>
-            <tr>
-                <th>STT</th>
-                <th>Biển số xe</th>
-                <th>Tên KH (Trại, đại lý)</th>
-                <th>Tên lái xe</th>
-
-                <th>Giờ cân ra</th>
-                <th>Ghi chú</th>
-                <th>Máng xuất</th>
-                <th>Trọng lượng (kg)</th>
-                <th>Tải trọng cân vào (kg)</th>
-                <th>Tải trọng cân ra (kg)</th>
-                <th>NET WEIGHT (kg)</th>
-                <th>Tình Trạng</th>
-            </tr>
-        </thead>
-        <tbody id="dataBody-@ViewBag.type">
-            @foreach (var item in Model)
+<table class="data-table list-vehicles-table" id="ListCarCall-@ViewBag.type">
+    <thead>
+        <tr>
+            <th class="th-stack col-plate">Biển số<br /><span class="th-sub">xe</span> <span class="col-help" tabindex="0" data-tip="@H("Biển số đăng ký của xe.")">?</span></th>
+            <th class="col-auto-obd th-stack col-ship-to">
+                Name <span class="col-help" tabindex="0" data-tip="@H("Ship-to Party Name từ OBD đại diện (OBD đầu tiên). Fallback mã Ship-to nếu chưa có Name.")">?</span>
+            </th>
+            <th class="col-auto-obd obd-col th-stack">OBD <span class="col-help" tabindex="0" data-tip="@H("Các mã Delivery (OBD) gắn trên xe.\nDi chuột chip để xem Net Weight từng mã.")">?</span></th>
+            <th class="col-user-input th-stack col-net-compact">
+                Net cân<br /><span class="th-sub">đầu vào (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Bug 46: Net cân đầu vào (kg). Có thể chỉnh sửa ở cả Chờ xử lý và Đã xử lý.")">?</span>
+            </th>
+            <th class="col-user-input th-stack col-net-compact">
+                Net cân<br /><span class="th-sub">đầu ra (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Trọng lượng cân đầu ra (kg). Người dùng nhập trên màn này.")">?</span>
+            </th>
+            <th class="th-stack">
+                Chênh lệch<br /><span class="th-sub">bì (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Chênh lệch bì = Tịnh bì thực tế − Tịnh bì lý thuyết.\nDùng để tính Duyệt cân xe.")">?</span>
+            </th>
+            <th class="th-stack">Duyệt<br /><span class="th-sub">cân xe</span> <span class="col-help" tabindex="0" data-tip="@H("Hàng bao: Chênh lệch bì = Tịnh bì thực tế − lý thuyết.\n≤ -23 → Thiếu hàng\n> cho phép × 110% → PM REVIEWED\n≤ cho phép → OK\n\nHàng xá: |Net cân Repete − Net cân xe tải|\n≤ 30 → OK\n> 30 → PM REVIEWED")">?</span></th>
+            <th class="col-user-input th-stack">Tình<br /><span class="th-sub">trạng</span> <span class="col-help" tabindex="0" data-tip="@H("Tình trạng cân ra: Blank hoặc Đã cân ra.")">?</span></th>
+            <th class="col-auto-obd th-stack col-weight-max">
+                Tải trọng<br /><span class="th-sub">xe (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Tải trọng xe (K) lấy từ đăng kiểm.\nRealtime cập nhật khi sửa Quản lý Đăng kiểm.")">?</span>
+            </th>
+            <th class="col-auto-obd th-stack">
+                Net Weight <span class="col-help" tabindex="0" data-tip="@H("Tổng Net Weight các OBD gắn trên xe.\nCông thức: Σ Net Weight OBD.")">?</span>
+                <span class="th-sub">(Σ OBD)</span>
+            </th>
+            <th class="col-auto-obd th-stack">
+                Tịnh bì<br /><span class="th-sub">lý thuyết</span> <span class="col-help" tabindex="0" data-tip="@H("Tịnh bì lý thuyết theo OBD.\nCông thức: Σ Total Weight − Σ Net Weight.")">?</span>
+            </th>
+            <th class="th-stack">
+                Tịnh bì<br /><span class="th-sub">thực tế</span> <span class="col-help" tabindex="0" data-tip="@H("Tịnh bì thực tế.\nCông thức: Net cân đầu ra − Net Weight (Σ OBD).")">?</span>
+            </th>
+            <th class="col-auto-obd th-stack">
+                Check<br /><span class="th-sub">tải trọng (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Check tải trọng = K (đăng kiểm) − Σ Net Weight OBD.\nNếu giá trị < 0 → chữ màu đỏ; ≥ 0 → màu đen.")">?</span>
+            </th>
+            <th class="col-user-input">Ghi chú <span class="col-help" tabindex="0" data-tip="@H("Ghi chú của người dùng cho phiếu cân ra.")">?</span></th>
+            <th class="col-auto-obd th-stack">
+                Chênh lệch<br /><span class="th-sub">cho phép (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Ngưỡng chênh lệch cho phép theo tổng Net Weight OBD:\nNet > 20000 → 40 kg\nNet > 10000 → 30 kg\nNet > 0 → 20 kg")">?</span>
+            </th>
+            <th class="col-user-input th-stack col-bulk-defer">
+                Net cân<br /><span class="th-sub">Repete (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Bug 38: Net cân Repete.\nHàng xá: Duyệt cân = |Repete − Xe tải| ≤ 30 → OK; &gt; 30 → PM REVIEWED.")">?</span>
+            </th>
+            <th class="col-user-input th-stack col-bulk-defer">
+                Net cân<br /><span class="th-sub">xe tải (kg)</span> <span class="col-help" tabindex="0" data-tip="@H("Bug 38: Net cân xe tải.\nHàng xá: Duyệt cân = |Repete − Xe tải| ≤ 30 → OK; &gt; 30 → PM REVIEWED.")">?</span>
+            </th>
+            <th class="col-user-input th-stack">Phân loại<br /><span class="th-sub">chênh lệch</span> <span class="col-help" tabindex="0" data-tip="@H("Người dùng chọn lý do chênh lệch và lưu lại:\nDư hàng, Xe chất dồn đầu, Yếu/Dư bì, Dư/Thiếu hàng, Lí do khác.")">?</span></th>
+            <th class="col-legacy-hidden">Tên lái xe</th>
+            <th class="col-legacy-hidden">Giờ cân ra</th>
+            <th class="col-legacy-hidden">Máng xuất</th>
+            <th class="col-legacy-hidden">Trọng lượng máng (kg)</th>
+        </tr>
+    </thead>
+    <tbody id="dataBody-@ViewBag.type">
+        @if (Model != null && Model.Count > 0)
+        {
+            foreach (var item in Model)
             {
-                if (item.ListTroughWeight != null && item.ListTroughWeight.Count > 0)
-                {
-                    foreach (var TroughWeight in item.ListTroughWeight)
-                    {
-                        <tr class="CartoFactory_@item.Id" data-queue="@(item.VehicleTroughTimeComeOut != null ? ((DateTime)item.VehicleTroughTimeComeOut).ToString("HH:mm dd/MM/yyyy") : "")">
-                            <td>@item.RecordNumber</td>
-                            <td>
-                                @item.VehicleNumber
-                            </td>
-                            <td>@item.CustomerName</td>
-                            <td>@item.DriverName</td>
-
-                            <td>
-                                @(item.VehicleWeighingTimeComplete != null ? ((DateTime)item.VehicleWeighingTimeComplete).ToString("HH:mm dd/MM/yyyy") : "")
-                            </td>
-                            <td>
-                                <div style="display: flex; align-items: center">
-                                    <div style="white-space: pre-line;">
-                                        @item.Note
-                                    </div>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="status-dropdown">
-
-                                    @if (TroughWeight.TroughType == null)
+                var obdList = item.ObdList ?? new List<VehicleInspectionObdModel>();
+                var obdTotal = obdList.Sum(x => x.NetWeight);
+                var weightIn = item.VehicleWeightIn ?? 0m;
+                var weightOut = item.VehicleWeightOut ?? 0m;
+                var theoreticalTare = item.TheoreticalTare;
+                var actualTare = item.ActualTare;
+                var tareDiff = item.TareDiffKg;
+                var approve = item.WeightApproveStatus;
+                var approveClass = approve == "OK" ? "approve-ok"
+                    : approve == "PM REVIEWED" ? "approve-pm"
+                    : (approve == "Thiếu hàng" || approve == "SẠC HÀNG") ? "approve-sac" : "muted";
+                if (approve == "SẠC HÀNG") approve = "Thiếu hàng";
+                var check = item.VehicleWeightMax - obdTotal;
+                // Chỉ giá trị âm (−) mới đỏ; >= 0 đen
+                var checkClass = check < 0 ? "check-load is-warn" : "check-load";
+                var trough = item.ListTroughWeight != null && item.ListTroughWeight.Count > 0
+                    ? item.ListTroughWeight[0]
+                    : null;
+                var queueVal = item.VehicleTroughTimeComeOut != null
+                    ? ((DateTime)item.VehicleTroughTimeComeOut).ToString(CmsDateDisplay.DateTimeFormat)
+                    : "";
+                <tr class="CartoFactory_@item.Id" data-queue="@queueVal" data-vehicle-id="@item.Id" data-plate="@item.VehicleNumber" data-goods-type="@(item.GoodsType ?? 0)" data-obd-net="@obdTotal.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-weight-max="@item.VehicleWeightMax.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-theoretical-tare="@(theoreticalTare.HasValue ? theoreticalTare.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" data-allowed-diff="@(item.AllowedDiffKg.HasValue ? item.AllowedDiffKg.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" data-net-repeat="@(item.NetWeightRepeat.HasValue ? item.NetWeightRepeat.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" data-net-truck="@(item.NetWeightTruck.HasValue ? item.NetWeightTruck.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")">
+                    <td class="text-left em-plate col-plate"><span class="js-plate-text">@item.VehicleNumber</span></td>
+                    <td class="col-auto-obd text-left ship-to-party col-ship-to">@(item.FirstObdShipToName ?? "")</td>
+                    <td class="col-auto-obd obd-col">
+                        <div class="obd-token" data-vehicle-id="@item.Id">
+                            <div class="obd-token__total">Tổng: <b class="obd-token__total-value">@FmtKg(obdTotal)</b> kg</div>
+                            <div class="obd-token__chips">
+                                @foreach (var obd in obdList)
+                                {
+                                    var nwVi = FmtKg(obd.NetWeight);
+                                    <span class="obd-token__chip" data-obd-id="@obd.ObdId" data-delivery="@obd.Delivery" data-net-weight="@obd.NetWeightText" data-ship-to="@(obd.ShipToParty ?? "")" data-ship-to-name="@(obd.ShipToPartyName ?? "")" title="Net Weight: @nwVi kg">
+                                        <span class="obd-token__chip-text">@obd.Delivery</span>
+                                        <button type="button" class="obd-token__chip-remove" title="Gỡ">&times;</button>
+                                    </span>
+                                }
+                            </div>
+                            <span class="obd-token__input-wrap">
+                                <input type="text" class="obd-token__input" placeholder="Nhập mã OBD" inputmode="numeric" autocomplete="off" maxlength="18" />
+                                <button type="button" class="obd-token__input-clear" title="Xóa" style="display:none;">&times;</button>
+                            </span>
+                            <button type="button" class="obd-token__add" title="Thêm OBD">+</button>
+                            <div class="obd-token__dropdown" style="display:none;"></div>
+                        </div>
+                    </td>
+                    <td class="col-user-input weigh-in-cell em-net-in col-net-compact text-right">
+                        <input type="text" class="input-form VehicleWeightIn currency" maxlength="8"
+                               value="@(weightIn > 0 ? FmtKg(weightIn) : "")"
+                               data-original="@(weightIn > 0 ? FmtKg(weightIn) : "")"
+                               data-id="@item.Id"
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8);" />
+                    </td>
+                    <td class="col-user-input em-net-out col-net-compact text-right">
+                        @{
+                            var outLines = item.WeighOutLines;
+                            if (outLines.Count == 0 && weightOut > 0)
+                            {
+                                outLines = new List<VehicleMultiWeightModel> {
+                                    new VehicleMultiWeightModel { Id = 0, VehicleInspectionId = item.Id, WeightKind = VehicleMultiWeightModel.KindOut, LineNo = 1, Weight = weightOut }
+                                };
+                            }
+                        }
+                        <div class="mw-panel mw-panel--compact @(isProcessed ? "is-processed" : "")" data-kind="@VehicleMultiWeightModel.KindOut" data-vehicle-id="@item.Id" data-label="SKU" data-allow-add="0">
+                            <div class="mw-lines">
+                                @if (outLines.Count == 0)
+                                {
+                                    if (!isProcessed)
                                     {
-                                        <p style="font-size:13px!important"> @item.TroughType </p>
+                                        <div class="sku-row mw-row" data-line-id="0">
+                                            <input type="text" class="input-form currency mw-weight sku-weight" maxlength="10" inputmode="numeric"
+                                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,10);"
+                                                   value="" data-original="" placeholder="kg" />
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    var lineOut = outLines[0];
+                                    if (isProcessed)
+                                    {
+                                        <div class="sku-row mw-row is-ro">
+                                            <span class="sku-weight-ro">@FmtKg(lineOut.Weight)</span>
+                                        </div>
                                     }
                                     else
                                     {
-                                        <p style="font-size:13px!important"> @TroughWeight.TroughType  </p>
-
+                                        <div class="sku-row mw-row" data-line-id="@lineOut.Id">
+                                            <input type="text" class="input-form currency mw-weight sku-weight" maxlength="10" inputmode="numeric"
+                                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,10);"
+                                                   value="@(lineOut.Weight > 0 ? FmtKg(lineOut.Weight) : "")"
+                                                   data-original="@(lineOut.Weight > 0 ? FmtKg(lineOut.Weight) : "")"
+                                                   placeholder="kg" />
+                                        </div>
                                     }
-
-                                </div>
-                            </td>
-                            <td>
-                                <input class="TroughWeightId" id="TroughWeightId_@item.Id" value="@TroughWeight.Id" style="display:none;" />
-                                <input type="text" style="width:100%!important"
-                                       class="input-form currency CartoFactory_TroughWeight weight CartoFactory_@item.Id _weight @(ViewBag.type == 1 ? "disabled" : "")"
-                                       maxlength="8"
-                                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,8);"
-                                       value="@(TroughWeight.VehicleTroughWeight != null ? ((decimal)TroughWeight.VehicleTroughWeight).ToString("N0") : "")"
-                                       data-original="@(TroughWeight.VehicleTroughWeight != null ? ((decimal)TroughWeight.VehicleTroughWeight).ToString("N0") : "")"
-                                       placeholder="Vui lòng nhập" @(ViewBag.type == 1 ? "disabled" : "") />
-
-                            </td>
-                            <td>
-                                @(item.VehicleWeightIn != null ? ((decimal)item.VehicleWeightIn).ToString("N0") : "0")
-                            </td>
-                            <td>
-                                <input class="VehicleWeightIn" id="VehicleWeightIn_@item.Id" value="@(item.VehicleWeightIn != null ? item.VehicleWeightIn:0)" style="display:none;" />
-                                <input type="text" style="width:100%!important"
-                                       class="input-form currency VehicleWeightOut weight CartoFactory_@item.Id _weight @(ViewBag.type == 1 ? "disabled" : "")"
-                                       maxlength="8"
-                                       oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,8);"
-                                       value="@(item.VehicleWeightOut != null ? ((decimal)item.VehicleWeightOut).ToString("N0") : "")"
-                                       data-original="@(item.VehicleWeightOut != null ? ((decimal)item.VehicleWeightOut).ToString("N0") : "")"
-                                       data-id="@item.Id"
-                                       placeholder="Vui lòng nhập" @(ViewBag.type == 1 ? "disabled" : "") />
-
-                            </td>
-                            <td id="NetWeight_@item.Id">
-                                @(((item.VehicleWeightOut != null ? (decimal)item.VehicleWeightOut : 0) - (item.VehicleWeightIn != null ? item.VehicleWeightIn : 0)).Value.ToString("N0"))
-                            </td>
-                            <td>
-                                <div class="status-dropdown">
-                                    <button class="dropdown-toggle " data-options='[
-                                                    @foreach (var allcode in AllCode)
-                                                    {
-
-                                                            @:{"text":"@allcode.Description","value":"@allcode.CodeValue"}@(allcode != AllCode.Last() ? "," : "")
-
-                                                    }
-                                                                                        ]'>
-                                        @item.VehicleWeighingStatusName
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                }
-                else
-                {
-                    <tr class="CartoFactory_@item.Id" data-queue="@(item.VehicleTroughTimeComeOut != null ? ((DateTime)item.VehicleTroughTimeComeOut).ToString("HH:mm dd/MM/yyyy") : "")">
-                        <td>@item.RecordNumber</td>
-                        <td>
-                            @item.VehicleNumber
-                        </td>
-                        <td>@item.CustomerName</td>
-                        <td>@item.DriverName</td>
-
-                        <td>
-                            @(item.VehicleWeighingTimeComplete != null ? ((DateTime)item.VehicleWeighingTimeComplete).ToString("HH:mm dd/MM/yyyy") : "")
-                        </td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td>
-                            <div class="status-dropdown">
-                                <button class="dropdown-toggle " data-options='[
-                                            @foreach (var allcode in AllCode)
-                                            {
-
-                                                    @:{"text":"@allcode.Description","value":"@allcode.CodeValue"}@(allcode != AllCode.Last() ? "," : "")
-
-                                            }
-                                                                                ]'>
-                                    @item.VehicleWeighingStatusName
-                                </button>
+                                }
                             </div>
-                        </td>
-                    </tr>
-                }
+                        </div>
+                    </td>
+                    <td class="text-right tare-diff em-tare-diff" id="TareDiff_@item.Id">@(tareDiff.HasValue ? FmtKg(tareDiff.Value) : "—")</td>
+                    <td class="text-center weight-approve @approveClass" id="WeightApprove_@item.Id">@(string.IsNullOrEmpty(approve) ? "—" : approve)</td>
+                    <td class="col-user-input">
+                        <div class="status-dropdown">
+                            <button class="dropdown-toggle" data-options='[
+                                @foreach (var allcode in AllCode)
+                                {
+                                    @:{"text":"@allcode.Description","value":"@allcode.CodeValue"}@(allcode != AllCode.Last() ? "," : "")
+                                }
+                            ]'>
+                                @item.VehicleWeighingStatusName
+                            </button>
+                        </div>
+                    </td>
+                    <td class="col-auto-obd em-weight-max js-insp-weight-max text-right col-weight-max">@(item.VehicleWeightMax > 0 ? FmtKg(item.VehicleWeightMax) : "")</td>
+                    <td class="col-auto-obd em-net text-right">@(obdList.Count > 0 ? FmtKg(obdTotal) : "")</td>
+                    <td class="col-auto-obd em-tare-theory text-right">@(theoreticalTare.HasValue ? FmtKg(theoreticalTare.Value) : "")</td>
+                    <td class="text-right em-tare-actual" id="TareActual_@item.Id">@(actualTare.HasValue ? FmtKg(actualTare.Value) : "")</td>
+                    <td class="col-auto-obd em-check text-center @checkClass">@(obdList.Count > 0 || item.VehicleWeightMax > 0 ? FmtKg(check) : "")</td>
+                    <td class="col-user-input text-left">
+                        @* #55: Đã xử lý vẫn nhập được ghi chú *@
+                        <textarea class="Note LV_Note" name="Note" data-id="@item.Id" rows="2" placeholder="Ghi chú">@(item.Note ?? "")</textarea>
+                    </td>
+                    <td class="col-auto-obd text-right">@(item.AllowedDiffKg.HasValue ? FmtKg(item.AllowedDiffKg.Value) : "")</td>
+                    <td class="col-user-input text-right col-bulk-defer">
+                        @{
+                            var repLines = item.NetRepeatLines;
+                            var repParent = item.NetWeightRepeat ?? 0m;
+                            if (repLines.Count == 0 && repParent > 0)
+                            {
+                                repLines = new List<VehicleMultiWeightModel> {
+                                    new VehicleMultiWeightModel { Id = 0, VehicleInspectionId = item.Id, WeightKind = VehicleMultiWeightModel.KindRepeat, LineNo = 1, Weight = repParent }
+                                };
+                            }
+                        }
+                        <div class="mw-panel" data-kind="@VehicleMultiWeightModel.KindRepeat" data-vehicle-id="@item.Id" data-label="Lần">
+                            <div class="mw-lines">
+                                @if (repLines.Count == 0)
+                                {
+                                    <div class="sku-row mw-row" data-line-id="0">
+                                        <span class="sku-label">Lần 1</span>
+                                        <input type="text" class="input-form currency mw-weight sku-weight" maxlength="10" inputmode="numeric"
+                                               oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,10);"
+                                               value="" data-original="" placeholder="Repete" />
+                                        <button type="button" class="sku-remove mw-remove" title="Xóa">&times;</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    var iRep = 0;
+                                    foreach (var line in repLines)
+                                    {
+                                        iRep++;
+                                        <div class="sku-row mw-row" data-line-id="@line.Id">
+                                            <span class="sku-label">Lần @iRep</span>
+                                            <input type="text" class="input-form currency mw-weight sku-weight" maxlength="10" inputmode="numeric"
+                                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,10);"
+                                                   value="@(line.Weight > 0 ? FmtKg(line.Weight) : "")"
+                                                   data-original="@(line.Weight > 0 ? FmtKg(line.Weight) : "")"
+                                                   placeholder="Repete" />
+                                            <button type="button" class="sku-remove mw-remove" title="Xóa">&times;</button>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                            <button type="button" class="sku-add mw-add">+ Thêm lần</button>
+                            <div class="sku-total mw-total">Tổng: <b>@(repLines.Sum(x => x.Weight) > 0 ? FmtKg(repLines.Sum(x => x.Weight)) : (repParent > 0 ? FmtKg(repParent) : "0"))</b> kg</div>
+                        </div>
+                    </td>
+                    <td class="col-user-input text-right col-bulk-defer">
+                        @{
+                            var trkLines = item.NetTruckLines;
+                            var trkParent = item.NetWeightTruck ?? 0m;
+                            if (trkLines.Count == 0 && trkParent > 0)
+                            {
+                                trkLines = new List<VehicleMultiWeightModel> {
+                                    new VehicleMultiWeightModel { Id = 0, VehicleInspectionId = item.Id, WeightKind = VehicleMultiWeightModel.KindTruck, LineNo = 1, Weight = trkParent }
+                                };
+                            }
+                        }
+                        <div class="mw-panel" data-kind="@VehicleMultiWeightModel.KindTruck" data-vehicle-id="@item.Id" data-label="Lần">
+                            <div class="mw-lines">
+                                @if (trkLines.Count == 0)
+                                {
+                                    <div class="sku-row mw-row" data-line-id="0">
+                                        <span class="sku-label">Lần 1</span>
+                                        <input type="text" class="input-form currency mw-weight sku-weight" maxlength="10" inputmode="numeric"
+                                               oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,10);"
+                                               value="" data-original="" placeholder="Xe tải" />
+                                        <button type="button" class="sku-remove mw-remove" title="Xóa">&times;</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    var iTrk = 0;
+                                    foreach (var line in trkLines)
+                                    {
+                                        iTrk++;
+                                        <div class="sku-row mw-row" data-line-id="@line.Id">
+                                            <span class="sku-label">Lần @iTrk</span>
+                                            <input type="text" class="input-form currency mw-weight sku-weight" maxlength="10" inputmode="numeric"
+                                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,10);"
+                                                   value="@(line.Weight > 0 ? FmtKg(line.Weight) : "")"
+                                                   data-original="@(line.Weight > 0 ? FmtKg(line.Weight) : "")"
+                                                   placeholder="Xe tải" />
+                                            <button type="button" class="sku-remove mw-remove" title="Xóa">&times;</button>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                            <button type="button" class="sku-add mw-add">+ Thêm lần</button>
+                            <div class="sku-total mw-total">Tổng: <b>@(trkLines.Sum(x => x.Weight) > 0 ? FmtKg(trkLines.Sum(x => x.Weight)) : (trkParent > 0 ? FmtKg(trkParent) : "0"))</b> kg</div>
+                        </div>
+                    </td>
+                    <td class="col-user-input">
+                        @* Đã xử lý (Hoàn thành) vẫn cho sửa phân loại chênh lệch *@
+                        <div class="status-dropdown">
+                            <button class="dropdown-toggle" data-field="diff-classify" data-options='[
+                                @foreach (var code in DiffClassifyCodes)
+                                {
+                                    @:{"text":"@code.Description","value":"@code.CodeValue"}@(code != DiffClassifyCodes.Last() ? "," : "")
+                                }
+                            ]'>@(string.IsNullOrEmpty(item.DiffClassifyName) ? "Chọn phân loại" : item.DiffClassifyName)</button>
+                        </div>
+                    </td>
+                    <td class="col-legacy-hidden">@item.DriverName</td>
+                    <td class="col-legacy-hidden">
+                        @(item.VehicleWeighingTimeComplete != null ? ((DateTime)item.VehicleWeighingTimeComplete).ToString(CmsDateDisplay.DateTimeFormat) : "")
+                    </td>
+                    <td class="col-legacy-hidden">
+                        @if (trough != null && trough.TroughType != null)
+                        {
+                            <span>@trough.TroughType</span>
+                        }
+                        else if (item.TroughType != null)
+                        {
+                            <span>@item.TroughType</span>
+                        }
+                    </td>
+                    <td class="col-legacy-hidden">
+                        @if (trough != null)
+                        {
+                            <input class="TroughWeightId" id="TroughWeightId_@item.Id" value="@trough.Id" style="display:none;" />
+                            <input type="text" class="input-form currency CartoFactory_TroughWeight weight CartoFactory_@item.Id _weight @(isProcessed ? "disabled" : "")"
+                                   maxlength="8"
+                                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,8);"
+                                   value="@(trough.VehicleTroughWeight != null ? FmtKg((decimal)trough.VehicleTroughWeight) : "")"
+                                   data-original="@(trough.VehicleTroughWeight != null ? FmtKg((decimal)trough.VehicleTroughWeight) : "")"
+                                   placeholder="Vui lòng nhập" @(isProcessed ? "disabled" : "") />
+                        }
+                    </td>
+                </tr>
             }
-
-        </tbody>
-    </table>
-}
-else
-{
-    <table class="data-table" id="ListCarCall-@ViewBag.type">
-        <thead>
-            <tr>
-                <th>STT</th>
-                <th>Biển số xe</th>
-                <th>Tên KH (Trại, đại lý)</th>
-                <th>Tên lái xe</th>
-                <th>Giờ vào cân</th>
-                <th>Ghi chú</th>
-                <th>Máng xuất</th>
-                <th>Trọng lượng (kg)</th>
-                <th>Tải trọng cân vào (kg)</th>
-                <th>Tải trọng cân ra (kg)</th>
-                <th>NET WEIGHT (kg)</th>
-                <th>Tình Trạng</th>
-            </tr>
-        </thead>
-        <tbody id="dataBody-@ViewBag.type">
-        </tbody>
-    </table>
-}
-
-<script>
-    // Gộp cột nếu có nhiều dòng chung 1 xe
-    _listVehicles.autoRowspanWithCondition("ListCarCall-" + @ViewBag.type, [0, 1, 2, 3, 4, 5, 8, 9, 10,11], [0, 1, 2, 3, 4, 5]);
-</script>
+        }
+    </tbody>
+</table>

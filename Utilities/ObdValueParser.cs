@@ -72,5 +72,74 @@ namespace Utilities
             netWeight = Math.Round(parsed, 3);
             return netWeight >= 0 && netWeight <= NET_WEIGHT_MAX;
         }
+
+        /// <summary>
+        /// Ô trống = null (hợp lệ). Nhận DateTime, serial Excel (OADate) hoặc chuỗi ngày.
+        /// </summary>
+        public static bool TryParseExcelDate(object value, out DateTime? date)
+        {
+            date = null;
+            if (value == null) return true;
+
+            if (value is DateTime dateTime)
+            {
+                date = dateTime.Date;
+                return IsSupportedDate(date.Value);
+            }
+
+            if (value is double serial)
+                return TryParseExcelSerial(serial, out date);
+
+            var text = value.ToString().Trim();
+            if (text.Length == 0) return true;
+
+            var formats = new[]
+            {
+                "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy",
+                "MM/dd/yyyy", "M/d/yyyy", "yyyy/MM/dd", "dd.MM.yyyy"
+            };
+            if (DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            {
+                date = parsed.Date;
+                return IsSupportedDate(date.Value);
+            }
+
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var serialText))
+                return TryParseExcelSerial(serialText, out date);
+
+            return false;
+        }
+
+        public static bool TryParseOptionalDecimal(object value, out decimal? number)
+        {
+            number = null;
+            if (value == null) return true;
+            if (value is string text && string.IsNullOrWhiteSpace(text)) return true;
+
+            if (!TryParseNetWeight(value, out var parsed)) return false;
+            number = parsed;
+            return true;
+        }
+
+        private static bool TryParseExcelSerial(double serial, out DateTime? date)
+        {
+            date = null;
+            if (double.IsNaN(serial) || double.IsInfinity(serial) || serial < 1 || serial > 2958465)
+                return false;
+            try
+            {
+                date = DateTime.FromOADate(serial).Date;
+                return IsSupportedDate(date.Value);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool IsSupportedDate(DateTime date)
+        {
+            return date.Year >= 1900 && date.Year <= 2099;
+        }
     }
 }

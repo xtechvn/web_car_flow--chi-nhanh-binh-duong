@@ -96,12 +96,31 @@ namespace WEB.CMS.Controllers.API
                 if (!result.Success)
                 {
                     await _redisService.DeleteAsync(processedKey, redisDb);
-                    LogHelper.InsertLogTelegram($"RegistrationQueue - Insert SQL lỗi: {record.PlateNumber} - số {record.QueueNumber} - MessageId {message.MessageId}");
+                    _ = Task.Run(() => LogHelper.InsertLogTelegram(
+                        $"ĐĂNG KÝ XE — LỖI SQL\n" +
+                        $"Số TT: {record.QueueNumber:D3}\n" +
+                        $"Biển số: {record.PlateNumber}\n" +
+                        $"SĐT: {record.PhoneNumber}\n" +
+                        $"MessageId: {message.MessageId}\n" +
+                        $"Luồng: FE → Mongo → Queue → n8n → API receive ❌ SQL thất bại"));
                     return StatusCode(500, new { success = false, code = "SQL_INSERT_FAILED", message = "Ghi SQL thất bại, thử lại sau", messageId = message.MessageId });
                 }
 
-                int keepHours = int.TryParse(_configuration["RegistrationConsumer:ProcessedKeyHours"], out var h) && h > 0 ? h : 72;
-                await _redisService.SetAsync(processedKey, result.Id.ToString(), TimeSpan.FromHours(keepHours), redisDb);
+                // SQL đã OK — lỗi Redis idempotent key không được làm fail response (n8n sẽ retry oan)
+                try
+                {
+                    int keepHours = int.TryParse(_configuration["RegistrationConsumer:ProcessedKeyHours"], out var h) && h > 0 ? h : 72;
+                    await _redisService.SetAsync(processedKey, result.Id.ToString(), TimeSpan.FromHours(keepHours), redisDb);
+                }
+                catch (Exception redisEx)
+                {
+                    _logger.LogWarning(redisEx, "Redis SetAsync sau insert thất bại {MessageId} id={Id}", message.MessageId, result.Id);
+                    LogHelper.InsertLogTelegram($"Receive - Redis SetAsync sau insert lỗi: {message.PlateNumber} id={result.Id} - {redisEx.Message}");
+                }
+
+                // Monitor đủ luồng: FE → Mongo → RabbitMQ → n8n → API receive → SQL
+                var statusCode = result.AlreadyExists ? "DUPLICATE" : "INSERTED";
+                NotifyRegistrationSuccess(message, result.Id, statusCode);
 
                 if (result.AlreadyExists)
                 {
@@ -114,8 +133,42 @@ namespace WEB.CMS.Controllers.API
                 try { await _redisService.DeleteAsync(processedKey, redisDb); } catch { }
                 LogHelper.InsertLogTelegram("Receive - RegistrationQueueController: " + ex);
                 _logger.LogError(ex, "Lỗi xử lý message đăng ký {MessageId}", message.MessageId);
-                return StatusCode(500, new { success = false, code = "SERVER_ERROR", message = "Lỗi hệ thống, thử lại sau", messageId = message.MessageId });
+                return StatusCode(500, new
+                {
+                    success = false,
+                    code = "SERVER_ERROR",
+                    message = "Lỗi hệ thống, thử lại sau",
+                    messageId = message.MessageId,
+                    detail = ex.GetType().Name + ": " + ex.Message
+                });
             }
+        }
+
+        /// <summary>
+        /// Bước 2 — API sync SQL thành công = đăng ký hoàn thành end-to-end.
+        /// </summary>
+        private static void NotifyRegistrationSuccess(RegistrationQueueMessage message, int sqlId, string statusCode)
+        {
+            var statusLabel = statusCode == "INSERTED"
+                ? "BƯỚC 2: SYNC SQL THÀNH CÔNG — đăng ký hoàn tất"
+                : "BƯỚC 2: SQL đã có sẵn (idempotent / đẩy lại)";
+
+            var text =
+                $"ĐĂNG KÝ XE — {statusLabel}\n" +
+                $"Số TT: {message.QueueNumber:D3}\n" +
+                $"Biển số: {message.PlateNumber}\n" +
+                $"SĐT: {message.PhoneNumber}\n" +
+                $"KH: {message.Name}\n" +
+                $"Lái xe: {message.GPLX}\n" +
+                $"Tải trọng: {message.Referee}\n" +
+                $"Camp: {message.Camp}\n" +
+                $"Giờ ĐK: {message.RegistrationTime:dd/MM/yyyy HH:mm:ss}\n" +
+                $"Ngày NV: {message.BusinessDate}\n" +
+                $"SQL Id (VehicleInspection): {sqlId}\n" +
+                $"MessageId: {message.MessageId}\n" +
+                "Luồng: FE → Mongo → Queue → n8n → API receive → SQL ✅";
+
+            _ = Task.Run(() => LogHelper.InsertLogTelegram(text));
         }
 
         private bool IsApiKeyValid()

@@ -7,8 +7,10 @@ using OfficeOpenXml;
 using Repositories.IRepositories;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Utilities;
 
@@ -20,6 +22,19 @@ namespace Repositories.Repositories
         private const int MAX_ERRORS_SHOWN = 50;
         private const string HEADER_DELIVERY = "delivery";
         private const string HEADER_NET_WEIGHT = "netweight";
+        private const string HEADER_LOADING_DATE = "loadingdate";
+        private const string HEADER_SHIP_TO_PARTY = "shiptoparty";
+        private const string HEADER_SHIP_TO_NAME = "nameshiptoparty";
+        private const string HEADER_MATERIAL = "material";
+        private const string HEADER_ITEM_DESC = "itemdescription";
+        private const string HEADER_DELIVERY_QTY = "deliveryquantity";
+        private const string HEADER_BATCH = "batch";
+        private const string HEADER_TOTAL_WEIGHT = "totalweight";
+        private const string HEADER_PURCHASING_DOC = "purchasingdocument";
+        private const string HEADER_CREATED_BY = "createdby";
+        private const string HEADER_SHIPPING_POINT = "shippingpointreceivingpt";
+        private const string HEADER_GOODS_STS = "goodsmovementsts";
+        private const string HEADER_ACT_GDS_DATE = "actgdsmvmntdate";
 
         private readonly ObdConfigDAL _obdConfigDAL;
 
@@ -30,8 +45,11 @@ namespace Repositories.Repositories
 
         public async Task<DateTime> GetBusinessDate()
         {
+            // #14: ngày OBD = ngày dương lịch, reset 0h. Fallback nếu SQL chưa ALTER function.
             var date = await _obdConfigDAL.GetBusinessDate();
-            return date ?? DateTime.Today;
+            var today = DateTime.Today;
+            if (!date.HasValue) return today;
+            return date.Value.Date > today ? today : date.Value.Date;
         }
 
         public ObdConfigImportResult ReadImportFile(Stream stream)
@@ -50,14 +68,9 @@ namespace Repositories.Repositories
 
                     int lastRow = sheet.Dimension.End.Row;
                     int lastCol = sheet.Dimension.End.Column;
-                    int colDelivery = 0, colNetWeight = 0;
-
-                    for (int col = 1; col <= lastCol; col++)
-                    {
-                        var header = (sheet.Cells[1, col].Text ?? "").Replace(" ", "").Trim().ToLowerInvariant();
-                        if (header == HEADER_DELIVERY && colDelivery == 0) colDelivery = col;
-                        else if (header == HEADER_NET_WEIGHT && colNetWeight == 0) colNetWeight = col;
-                    }
+                    var headers = ReadHeaderMap(sheet, lastCol);
+                    int colDelivery = Col(headers, HEADER_DELIVERY);
+                    int colNetWeight = Col(headers, HEADER_NET_WEIGHT);
 
                     if (colDelivery == 0 || colNetWeight == 0)
                     {
@@ -65,18 +78,33 @@ namespace Repositories.Repositories
                         if (colDelivery == 0) missing.Add("Delivery");
                         if (colNetWeight == 0) missing.Add("Net Weight");
                         result.Errors.Add($"Không tìm thấy cột {string.Join(", ", missing)} ở hàng đầu tiên. "
-                            + "Hàng 1 phải là tên cột gồm \"Delivery\" và \"Net Weight\", dữ liệu bắt đầu từ hàng 2.");
+                            + "Hàng 1 phải có \"Delivery\" và \"Net Weight\". Các cột SAP còn lại (Loading Date, Ship-to Party, Material, ...) sẽ được lưu nếu có.");
                         return result;
                     }
+
+                    int colFileLoadingDate = Col(headers, HEADER_LOADING_DATE);
+                    int colShipToParty = Col(headers, HEADER_SHIP_TO_PARTY);
+                    int colShipToName = Col(headers, HEADER_SHIP_TO_NAME);
+                    int colMaterial = Col(headers, HEADER_MATERIAL);
+                    int colItemDesc = Col(headers, HEADER_ITEM_DESC);
+                    int colDeliveryQty = Col(headers, HEADER_DELIVERY_QTY);
+                    int colBatch = Col(headers, HEADER_BATCH);
+                    int colTotalWeight = Col(headers, HEADER_TOTAL_WEIGHT);
+                    int colPurchasingDoc = Col(headers, HEADER_PURCHASING_DOC);
+                    int colCreatedBy = Col(headers, HEADER_CREATED_BY);
+                    int colShippingPoint = Col(headers, HEADER_SHIPPING_POINT, "shippingpoint");
+                    int colGoodsSts = Col(headers, HEADER_GOODS_STS);
+                    int colActGdsDate = Col(headers, HEADER_ACT_GDS_DATE);
 
                     int errorCount = 0;
                     for (int row = 2; row <= lastRow; row++)
                     {
                         var deliveryValue = sheet.Cells[row, colDelivery].Value;
                         var netWeightValue = sheet.Cells[row, colNetWeight].Value;
-                        bool deliveryEmpty = deliveryValue == null || string.IsNullOrWhiteSpace(deliveryValue.ToString());
-                        bool netWeightEmpty = netWeightValue == null || string.IsNullOrWhiteSpace(netWeightValue.ToString());
-                        if (deliveryEmpty && netWeightEmpty) continue;
+                        bool deliveryEmpty = IsEmptyCell(deliveryValue);
+                        bool netWeightEmpty = IsEmptyCell(netWeightValue);
+                        if (deliveryEmpty && netWeightEmpty && IsEmptyRow(sheet, row, lastCol, colDelivery, colNetWeight))
+                            continue;
 
                         var rowErrors = new List<string>();
                         long delivery = 0;
@@ -92,6 +120,15 @@ namespace Repositories.Repositories
                         else if (!ObdValueParser.TryParseNetWeight(netWeightValue, out netWeight))
                             rowErrors.Add($"Net Weight \"{netWeightValue}\" không hợp lệ (phải là số không âm)");
 
+                        if (!ObdValueParser.TryParseExcelDate(CellValue(sheet, row, colFileLoadingDate), out var fileLoadingDate))
+                            rowErrors.Add("Loading Date không hợp lệ");
+                        if (!ObdValueParser.TryParseOptionalDecimal(CellValue(sheet, row, colDeliveryQty), out var deliveryQty))
+                            rowErrors.Add("Delivery Quantity không hợp lệ (phải là số không âm)");
+                        if (!ObdValueParser.TryParseOptionalDecimal(CellValue(sheet, row, colTotalWeight), out var totalWeight))
+                            rowErrors.Add("Total Weight không hợp lệ (phải là số không âm)");
+                        if (!ObdValueParser.TryParseExcelDate(CellValue(sheet, row, colActGdsDate), out var actGdsDate))
+                            rowErrors.Add("Act. Gds Mvmnt Date không hợp lệ");
+
                         if (rowErrors.Count > 0)
                         {
                             errorCount++;
@@ -100,7 +137,25 @@ namespace Repositories.Repositories
                             continue;
                         }
 
-                        result.Rows.Add(new ObdConfigImportRow { RowNumber = row, Delivery = delivery, NetWeight = netWeight });
+                        result.Rows.Add(new ObdConfigImportRow
+                        {
+                            RowNumber = row,
+                            Delivery = delivery,
+                            NetWeight = netWeight,
+                            FileLoadingDate = fileLoadingDate,
+                            ShipToParty = ReadCellText(sheet, row, colShipToParty, 50),
+                            ShipToPartyName = ReadCellText(sheet, row, colShipToName, 200),
+                            Material = ReadCellText(sheet, row, colMaterial, 50),
+                            ItemDescription = ReadCellText(sheet, row, colItemDesc, 500),
+                            DeliveryQuantity = deliveryQty,
+                            Batch = ReadCellText(sheet, row, colBatch, 50),
+                            TotalWeight = totalWeight,
+                            PurchasingDocument = ReadCellText(sheet, row, colPurchasingDoc, 50),
+                            FileCreatedBy = ReadCellText(sheet, row, colCreatedBy, 50),
+                            ShippingPoint = ReadCellText(sheet, row, colShippingPoint, 50),
+                            GoodsMovementSts = ReadCellText(sheet, row, colGoodsSts, 20),
+                            ActualGoodsMovementDate = actGdsDate
+                        });
                     }
 
                     if (errorCount > MAX_ERRORS_SHOWN)
@@ -119,6 +174,81 @@ namespace Repositories.Repositories
                 result.Errors.Add("Không đọc được file. Vui lòng kiểm tra file đúng định dạng Excel .xlsx và không bị khóa mật khẩu.");
             }
             return result;
+        }
+
+        private static Dictionary<string, int> ReadHeaderMap(ExcelWorksheet sheet, int lastCol)
+        {
+            var headers = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int col = 1; col <= lastCol; col++)
+            {
+                var key = NormalizeHeader(sheet.Cells[1, col].Text);
+                if (key.Length > 0 && !headers.ContainsKey(key))
+                    headers[key] = col;
+            }
+            return headers;
+        }
+
+        private static int Col(Dictionary<string, int> headers, params string[] keys)
+        {
+            foreach (var key in keys)
+            {
+                if (headers.TryGetValue(key, out var col)) return col;
+            }
+            return 0;
+        }
+
+        private static string NormalizeHeader(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return "";
+            var builder = new StringBuilder(text.Length);
+            foreach (var ch in text)
+            {
+                if (char.IsLetterOrDigit(ch))
+                    builder.Append(char.ToLowerInvariant(ch));
+            }
+            return builder.ToString();
+        }
+
+        private static bool IsEmptyCell(object value)
+        {
+            return value == null || string.IsNullOrWhiteSpace(value.ToString());
+        }
+
+        private static bool IsEmptyRow(ExcelWorksheet sheet, int row, int lastCol, int colDelivery, int colNetWeight)
+        {
+            for (int col = 1; col <= lastCol; col++)
+            {
+                if (col == colDelivery || col == colNetWeight) continue;
+                if (!IsEmptyCell(sheet.Cells[row, col].Value)) return false;
+            }
+            return true;
+        }
+
+        private static object CellValue(ExcelWorksheet sheet, int row, int col)
+        {
+            return col <= 0 ? null : sheet.Cells[row, col].Value;
+        }
+
+        private static string ReadCellText(ExcelWorksheet sheet, int row, int col, int maxLen)
+        {
+            if (col <= 0) return null;
+            var value = sheet.Cells[row, col].Value;
+            if (value == null) return null;
+
+            string text;
+            if (value is double number)
+            {
+                text = number == Math.Floor(number) && number >= 0 && number < 1e18
+                    ? ((long)number).ToString(CultureInfo.InvariantCulture)
+                    : number.ToString(CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                text = (value.ToString() ?? "").Trim();
+            }
+
+            if (text.Length == 0) return null;
+            return text.Length > maxLen ? text.Substring(0, maxLen) : text;
         }
 
         public async Task<ObdConfigSaveResult> InsertFromExcel(List<ObdConfigImportRow> rows, int userId, string fileName)
@@ -205,11 +335,11 @@ namespace Repositories.Repositories
             return null;
         }
 
-        public async Task<List<ObdSuggestItem>> SuggestLatest(string keyword, int top = 20)
+        public async Task<List<ObdSuggestItem>> SuggestLatest(string keyword, int top = 20, int? excludeVehicleInspectionId = null)
         {
             try
             {
-                return await _obdConfigDAL.SuggestLatest(keyword, top);
+                return await _obdConfigDAL.SuggestLatest(keyword, top, excludeVehicleInspectionId);
             }
             catch (Exception ex)
             {

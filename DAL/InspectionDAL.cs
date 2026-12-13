@@ -1,4 +1,4 @@
-﻿using DAL.Generic;
+using DAL.Generic;
 using DAL.StoreProcedure;
 using Entities.Models;
 using Entities.ViewModels.Car;
@@ -77,7 +77,12 @@ namespace DAL
                         new SqlParameter("@VehicleWeight", model.VehicleWeight),
                         new SqlParameter("@InspectionDate", model.InspectionDate),
                         new SqlParameter("@VehicleWeightMax", model.VehicleWeightMax),
-
+                        new SqlParameter("@ChassisNumber", (object?)model.ChassisNumber ?? DBNull.Value),
+                        new SqlParameter("@TrailerNumber", (object?)model.TrailerNumber ?? DBNull.Value),
+                        new SqlParameter("@TrailerWeight", (object?)model.TrailerWeight ?? 0m),
+                        new SqlParameter("@KlccWeight", (object?)model.KlccWeight ?? DBNull.Value),
+                        new SqlParameter("@TrailerChassisNumber", (object?)model.TrailerChassisNumber ?? DBNull.Value),
+                        new SqlParameter("@TrailerExpirationDate", (object?)model.TrailerExpirationDate ?? DBNull.Value),
                  };
                 var dt = _DbWorker.ExecuteNonQuery(StoreProcedureConstant.SP_InsertInspection, objParam);
                 return dt;
@@ -101,6 +106,12 @@ namespace DAL
                     new SqlParameter("@VehicleWeight", model.VehicleWeight),
                     new SqlParameter("@InspectionDate", model.InspectionDate),
                     new SqlParameter("@VehicleWeightMax", model.VehicleWeightMax),
+                    new SqlParameter("@ChassisNumber", (object?)model.ChassisNumber ?? DBNull.Value),
+                    new SqlParameter("@TrailerNumber", (object?)model.TrailerNumber ?? DBNull.Value),
+                    new SqlParameter("@TrailerWeight", (object?)model.TrailerWeight ?? 0m),
+                    new SqlParameter("@KlccWeight", (object?)model.KlccWeight ?? DBNull.Value),
+                    new SqlParameter("@TrailerChassisNumber", (object?)model.TrailerChassisNumber ?? DBNull.Value),
+                    new SqlParameter("@TrailerExpirationDate", (object?)model.TrailerExpirationDate ?? DBNull.Value),
                 };
                 var dt = _DbWorker.ExecuteNonQuery(StoreProcedureConstant.SP_UpdateInspection, objParam);
                 return dt;
@@ -115,9 +126,24 @@ namespace DAL
         {
             try
             {
+                var plate = NormalizePlate(VehicleNumber);
+                if (string.IsNullOrEmpty(plate)) return null;
                 using (var _DbContext = new EntityDataContext(_connection))
                 {
-                    return await _DbContext.Inspections.AsNoTracking().FirstOrDefaultAsync(s => s.VehicleNumber.Equals(VehicleNumber));
+                    // Ưu tiên bản ghi hạn mới nhất (tránh JOIN/FirstOrDefault dính đăng kiểm cũ → báo Hết hạn sai)
+                    var exact = await _DbContext.Inspections.AsNoTracking()
+                        .Where(s => s.VehicleNumber == VehicleNumber || s.VehicleNumber == plate)
+                        .OrderByDescending(s => s.ExpirationDate)
+                        .ThenByDescending(s => s.Id)
+                        .FirstOrDefaultAsync();
+                    if (exact != null) return exact;
+
+                    var list = await _DbContext.Inspections.AsNoTracking().ToListAsync();
+                    return list
+                        .Where(s => NormalizePlate(s.VehicleNumber) == plate)
+                        .OrderByDescending(s => s.ExpirationDate)
+                        .ThenByDescending(s => s.Id)
+                        .FirstOrDefault();
                 }
             }
             catch (Exception ex)
@@ -125,6 +151,49 @@ namespace DAL
                 LogHelper.InsertLogTelegram("CheckVehicleNumber - VehicleInspectionDAL: " + ex);
             }
             return null;
+        }
+
+        /// <summary>
+        /// Map biển số đã normalize → ExpirationDate mới nhất (để gắn TT đăng kiểm trên B1 / RegisteredVehicle).
+        /// </summary>
+        public async Task<Dictionary<string, DateTime?>> GetLatestExpirationByPlatesAsync(IEnumerable<string> plates)
+        {
+            var result = new Dictionary<string, DateTime?>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                var wanted = plates?
+                    .Select(NormalizePlate)
+                    .Where(p => !string.IsNullOrEmpty(p))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList() ?? new List<string>();
+                if (wanted.Count == 0) return result;
+
+                using (var _DbContext = new EntityDataContext(_connection))
+                {
+                    var all = await _DbContext.Inspections.AsNoTracking()
+                        .Select(x => new { x.VehicleNumber, x.ExpirationDate, x.Id })
+                        .ToListAsync();
+                    foreach (var g in all.GroupBy(x => NormalizePlate(x.VehicleNumber), StringComparer.OrdinalIgnoreCase))
+                    {
+                        if (string.IsNullOrEmpty(g.Key) || !wanted.Contains(g.Key, StringComparer.OrdinalIgnoreCase))
+                            continue;
+                        var best = g.OrderByDescending(x => x.ExpirationDate).ThenByDescending(x => x.Id).FirstOrDefault();
+                        result[g.Key] = best?.ExpirationDate;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("GetLatestExpirationByPlatesAsync - InspectionDAL: " + ex);
+            }
+            return result;
+        }
+
+        private static string NormalizePlate(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "";
+            var chars = value.ToUpperInvariant().Where(ch => char.IsLetterOrDigit(ch) || ch == '/').ToArray();
+            return new string(chars);
         }
     }
 }

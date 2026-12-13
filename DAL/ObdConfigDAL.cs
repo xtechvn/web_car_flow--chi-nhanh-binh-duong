@@ -45,9 +45,38 @@ namespace DAL
                 table.Columns.Add("RowNumber", typeof(int));
                 table.Columns.Add("Delivery", typeof(long));
                 table.Columns.Add("NetWeight", typeof(decimal));
+                table.Columns.Add("FileLoadingDate", typeof(DateTime));
+                table.Columns.Add("ShipToParty", typeof(string));
+                table.Columns.Add("ShipToPartyName", typeof(string));
+                table.Columns.Add("Material", typeof(string));
+                table.Columns.Add("ItemDescription", typeof(string));
+                table.Columns.Add("DeliveryQuantity", typeof(decimal));
+                table.Columns.Add("Batch", typeof(string));
+                table.Columns.Add("TotalWeight", typeof(decimal));
+                table.Columns.Add("PurchasingDocument", typeof(string));
+                table.Columns.Add("FileCreatedBy", typeof(string));
+                table.Columns.Add("ShippingPoint", typeof(string));
+                table.Columns.Add("GoodsMovementSts", typeof(string));
+                table.Columns.Add("ActualGoodsMovementDate", typeof(DateTime));
                 foreach (var row in rows)
                 {
-                    table.Rows.Add(row.RowNumber, row.Delivery, row.NetWeight);
+                    table.Rows.Add(
+                        row.RowNumber,
+                        row.Delivery,
+                        row.NetWeight,
+                        ToDb(row.FileLoadingDate),
+                        ToDb(row.ShipToParty),
+                        ToDb(row.ShipToPartyName),
+                        ToDb(row.Material),
+                        ToDb(row.ItemDescription),
+                        ToDb(row.DeliveryQuantity),
+                        ToDb(row.Batch),
+                        ToDb(row.TotalWeight),
+                        ToDb(row.PurchasingDocument),
+                        ToDb(row.FileCreatedBy),
+                        ToDb(row.ShippingPoint),
+                        ToDb(row.GoodsMovementSts),
+                        ToDb(row.ActualGoodsMovementDate));
                 }
 
                 SqlParameter[] objParam = new SqlParameter[]
@@ -203,7 +232,7 @@ namespace DAL
             return new List<ObdConfigLogModel>();
         }
 
-        public async Task<List<ObdSuggestItem>> SuggestLatest(string keyword, int top = 20)
+        public async Task<List<ObdSuggestItem>> SuggestLatest(string keyword, int top = 20, int? excludeVehicleInspectionId = null)
         {
             try
             {
@@ -211,6 +240,9 @@ namespace DAL
                 {
                     new SqlParameter("@Keyword", string.IsNullOrWhiteSpace(keyword) ? DBNull.Value : keyword.Trim()),
                     new SqlParameter("@Top", top),
+                    new SqlParameter("@ExcludeVehicleInspectionId", excludeVehicleInspectionId.HasValue && excludeVehicleInspectionId.Value > 0
+                        ? excludeVehicleInspectionId.Value
+                        : DBNull.Value),
                 };
                 var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_SuggestObdConfigLatest, objParam);
                 if (dt != null && dt.Rows.Count > 0)
@@ -239,7 +271,21 @@ namespace DAL
                 var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_GetVehicleInspectionObdByVehicleIds, objParam);
                 if (dt != null && dt.Rows.Count > 0)
                 {
-                    return dt.ToList<VehicleInspectionObdModel>();
+                    var list = dt.ToList<VehicleInspectionObdModel>() ?? new List<VehicleInspectionObdModel>();
+                    // #16: luôn map ShipTo từ OBD (ToList đôi khi bỏ sót cột)
+                    var hasName = dt.Columns.Contains("ShipToPartyName");
+                    var hasCode = dt.Columns.Contains("ShipToParty");
+                    for (var i = 0; i < list.Count && i < dt.Rows.Count; i++)
+                    {
+                        var row = dt.Rows[i];
+                        if (hasName)
+                            list[i].ShipToPartyName = row["ShipToPartyName"] == DBNull.Value
+                                ? null : Convert.ToString(row["ShipToPartyName"]);
+                        if (hasCode)
+                            list[i].ShipToParty = row["ShipToParty"] == DBNull.Value
+                                ? null : Convert.ToString(row["ShipToParty"]);
+                    }
+                    return list;
                 }
             }
             catch (Exception ex)
@@ -296,6 +342,21 @@ namespace DAL
                 LogHelper.InsertLogTelegram("DetachFromVehicle - ObdConfigDAL: " + ex);
             }
             return null;
+        }
+
+        private static object ToDb(object value)
+        {
+            return value ?? DBNull.Value;
+        }
+
+        private static object ToDb(DateTime? value)
+        {
+            return value.HasValue ? (object)value.Value.Date : DBNull.Value;
+        }
+
+        private static object ToDb(decimal? value)
+        {
+            return value.HasValue ? (object)value.Value : DBNull.Value;
         }
     }
 }

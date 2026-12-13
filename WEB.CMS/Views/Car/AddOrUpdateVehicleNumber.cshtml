@@ -1,46 +1,39 @@
-﻿<form id="form_update_name" onsubmit="return false">
-
-    <input type="hidden" id="Id" value="@ViewBag.Id" />
-    <div class="form-grid">
-
-        <div class="form-group">Biển số xe</label>
-            <input type="text" id="VehicleNumber" style="width:100%" value="@ViewBag.vehicleNumber"  />
+﻿@{
+    Layout = null;
+}
+<form id="form_update_name" class="cms-quick-edit" onsubmit="return false">
+    <input type="hidden" id="Id" name="Id" value="@ViewBag.Id" />
+    <div class="cms-quick-edit__body">
+        <div class="cms-quick-edit__field">
+            <label class="cms-quick-edit__label" for="VehicleNumber">Biển số xe</label>
+            <input type="text" id="VehicleNumber" name="VehicleNumber" class="cms-quick-edit__input"
+                   value="@ViewBag.vehicleNumber" placeholder="VD: 51C-12345" maxlength="20"
+                   autocomplete="off" spellcheck="false" />
+            <p class="cms-quick-edit__hint">Chỉ chữ, số và dấu gạch ngang</p>
         </div>
-
     </div>
-    <div class="actions">
-        <button class="cancel">Bỏ qua</button>
-        <button class="confirm" onclick="_processing_is_loading.AddOrUpdateName()">Cập nhật</button>
+    <div class="cms-quick-edit__actions">
+        <button type="button" class="cms-quick-edit__btn cms-quick-edit__btn--ghost cancel">Bỏ qua</button>
+        <button type="button" class="cms-quick-edit__btn cms-quick-edit__btn--primary js-quick-edit-save">Cập nhật</button>
     </div>
-
-
 </form>
-
-
 <script>
-      $('#VehicleNumber').on('input', function () {
-        let value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-        // 2 số đầu
-        let province = value.slice(0, 2).replace(/\D/g, '');
-
-        // phần còn lại
-        let rest = value.slice(2);
-
-        // 1–2 chữ
-        let letters = rest.match(/^[A-Z]{0,2}/)?.[0] || '';
-        rest = rest.slice(letters.length);
-
-        // 5 số cuối
-        let numbers = rest.replace(/\D/g, '').slice(0, 5);
-
-        let result = province + letters;
-
-        if (province.length === 2 && letters.length >= 1) {
-            result += '-' + numbers;
-        }
-
-
-        this.value = result;
-    });
+    (function () {
+        var $el = $('#magnific-popup-small #VehicleNumber');
+        if (!$el.length) $el = $('#VehicleNumber');
+        if (!$el.length) return;
+        $el.off('input.plate').on('input.plate', function () {
+            var pos = this.selectionStart;
+            var value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+            var dash = value.indexOf('-');
+            if (dash >= 0) {
+                value = value.slice(0, dash + 1) + value.slice(dash + 1).replace(/-/g, '');
+            }
+            this.value = value;
+            if (typeof pos === 'number') {
+                this.setSelectionRange(Math.min(pos, value.length), Math.min(pos, value.length));
+            }
+        });
+        setTimeout(function () { $el.trigger('focus').select(); }, 50);
+    })();
 </script>

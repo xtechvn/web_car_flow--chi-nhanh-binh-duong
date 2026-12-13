@@ -1,4 +1,6 @@
-
+@{
+    ViewData["Title"] = "Phòng chờ";
+}
 <style>
     .waiting-room-page {
         min-height: 0;
@@ -10,28 +12,54 @@
         overflow: auto;
     }
 
-    .waiting-room-page .table-wrapper,
-    .waiting-room-page .data-table,
+    .waiting-room-page .data-table {
+        width: 100%;
+        max-width: 100%;
+        background: #fff;
+        color: #101828;
+        margin: 0;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
     .waiting-room-page .data-table th,
     .waiting-room-page .data-table td {
-        background: #FFC107 !important;
-        color: #000 !important;
-    }
-
-    .waiting-room-page .table-wrapper {
-        border-color: #E0A800;
+        text-align: left;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        padding: 10px 14px;
+        vertical-align: middle;
     }
 
     .waiting-room-page .data-table td {
-        border-top-color: rgba(0, 0, 0, 0.12);
+        background: #fff;
+        border-top: 1px solid #eaecf0;
+        color: #101828;
     }
 
     .waiting-room-page .data-table th {
         position: sticky;
         top: 0;
         z-index: 1;
-        box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+        font-weight: 600;
+        box-shadow: none;
     }
+
+    .waiting-room-page .data-table th.num,
+    .waiting-room-page .data-table td.num {
+        text-align: right;
+    }
+
+    .waiting-room-page .wr-board--doc .data-table th:nth-child(1) { width: 8%; }
+    .waiting-room-page .wr-board--doc .data-table th:nth-child(2) { width: 22%; }
+    .waiting-room-page .wr-board--doc .data-table th:nth-child(3) { width: 18%; }
+    .waiting-room-page .wr-board--doc .data-table th:nth-child(4) { width: 32%; }
+    .waiting-room-page .wr-board--doc .data-table th:nth-child(5) { width: 20%; }
+    .waiting-room-page .wr-board--scale .data-table th:nth-child(1) { width: 28%; }
+    .waiting-room-page .wr-board--scale .data-table th:nth-child(2) { width: 22%; }
+    .waiting-room-page .wr-board--scale .data-table th:nth-child(3) { width: 28%; }
+    .waiting-room-page .wr-board--scale .data-table th:nth-child(4) { width: 22%; }
 
     .waiting-room-page .table-tools {
         display: flex;
@@ -46,7 +74,56 @@
     .waiting-room-page.font-size-3 { --wr-font-scale: 1.6; }
 
     .waiting-room-page .data-table {
-        font-size: calc(11px * var(--wr-font-scale)) !important;
+        font-size: calc(14px * var(--wr-font-scale)) !important;
+    }
+    .wr-boards {
+        display: flex;
+        align-items: stretch;
+        gap: 16px;
+        min-width: 0;
+        overflow: auto;
+    }
+    .wr-board {
+        flex: 1 1 0;
+        min-width: 0;
+        background: #fff;
+        border-radius: 16px;
+        overflow: auto;
+    }
+    .wr-board__head {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 14px 16px 10px;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.35;
+        min-width: 0;
+    }
+    .wr-board__title {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .wr-board__head svg { flex: 0 0 auto; }
+    .wr-board--doc { border: 1px solid #f5d0a8; }
+    .wr-board--doc .wr-board__head { color: #c2410c; background: #fff7ed; }
+    .wr-board--doc .data-table th { background: #fff7ed; color: #c2410c; }
+    .wr-board--scale { border: 1px solid #bfdbfe; }
+    .wr-board--scale .wr-board__head { color: #1d4ed8; background: #eff6ff; }
+    .wr-board--scale .data-table th { background: #eff6ff; color: #475467; }
+    .load-pill {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.3;
+    }
+    .load-pill--xanh { background: #d1fae5; color: #15803d; }
+    .load-pill--thuong { background: #dbeafe; color: #1d4ed8; }
+    .load-pill--do { background: #fee2e2; color: #b91c1c; }
+    @@media (max-width: 1100px) {
+        .wr-boards { flex-direction: column; }
     }
 
     .font-size-picker {
@@ -140,10 +217,16 @@
         font-size: calc(clamp(14px, 1.35vw, 28px) * var(--wr-font-scale)) !important;
     }
 
+    .waiting-room-page.is-presenting .wr-board__head {
+        font-size: clamp(16px, 1.4vw, 28px);
+    }
+
     .waiting-room-page.is-presenting .data-table th,
     .waiting-room-page.is-presenting .data-table td {
         padding: clamp(6px, 0.7vw, 14px) clamp(8px, 0.8vw, 16px);
         line-height: 1.35;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     .waiting-room-page.is-presenting .data-table td {
@@ -191,11 +274,30 @@
         </div>
     </div>
 
-    <div id="waiting_room_table" class="table-wrapper">
-        <div id="Processing_Is_Loading"></div>
+    <div id="waiting_room_table" class="wr-boards">
+        <section class="wr-board wr-board--doc">
+            <div class="wr-board__head">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="6" y="3" width="12" height="18" rx="2" stroke="#ea580c" stroke-width="1.8"/>
+                    <path d="M9 8h6M9 12h6M9 16h4" stroke="#ea580c" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span class="wr-board__title">Thông tin đăng ký (hàng chờ xử lý)</span>
+            </div>
+            <div id="Processing_Is_Loading"></div>
+        </section>
+        <section class="wr-board wr-board--scale">
+            <div class="wr-board__head">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3.2" stroke="#2563eb" stroke-width="1.8"/>
+                    <path d="M5.5 19.5c1.2-3 3.4-4.5 6.5-4.5s5.3 1.5 6.5 4.5" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span class="wr-board__title">Xử lý tài của CS</span>
+            </div>
+            <div id="Waiting_Scale"></div>
+        </section>
     </div>
 
 </main>
 @section scripts {
-    <script src="~/modules/waitingroom.js?v=2625" asp-append-version="true"></script>
+    <script src="~/modules/waitingroom.js?v=2629" asp-append-version="true"></script>
 }

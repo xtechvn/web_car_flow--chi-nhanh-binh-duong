@@ -1,47 +1,18 @@
-﻿<form id="form_update_name" onsubmit="return false">
-
-    <input type="hidden" id="Id" value="@ViewBag.Id" />
-    <div class="form-grid">
-
-        <div class="form-group">
-            <label>Tên khách hàng</label>
-            <textarea id="CustomerName" style="min-height:150px; width:100%" value="@ViewBag.name">@ViewBag.name</textarea>
+﻿@{
+    Layout = null;
+}
+<form id="form_update_name" class="cms-quick-edit" onsubmit="return false">
+    <input type="hidden" id="Id" name="Id" value="@ViewBag.Id" />
+    <div class="cms-quick-edit__body">
+        <div class="cms-quick-edit__field">
+            <label class="cms-quick-edit__label" for="CustomerName">Tên khách hàng</label>
+            <textarea id="CustomerName" name="CustomerName" class="cms-quick-edit__input cms-quick-edit__textarea"
+                      rows="4" placeholder="Nhập tên khách hàng (trại, đại lý)">@ViewBag.name</textarea>
+            <p class="cms-quick-edit__hint">Enter = xuống dòng</p>
         </div>
-
     </div>
-    <div class="actions">
-        <button class="cancel">Bỏ qua</button>
-        <button class="confirm" onclick="_processing_is_loading.AddOrUpdateName()">Cập nhật</button>
+    <div class="cms-quick-edit__actions">
+        <button type="button" class="cms-quick-edit__btn cms-quick-edit__btn--ghost cancel">Bỏ qua</button>
+        <button type="button" class="cms-quick-edit__btn cms-quick-edit__btn--primary js-quick-edit-save">Cập nhật</button>
     </div>
-
-
 </form>
-
-
-<script>
-    const textarea = document.getElementById('CustomerName');
-
-    textarea.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") {
-            if (e.shiftKey || e.ctrlKey) {
-                e.preventDefault(); // chặn hành vi mặc định
-                const start = textarea.selectionStart;
-                const end = textarea.selectionEnd;
-                const value = textarea.value;
-
-                // chèn \n vào vị trí con trỏ
-                textarea.value = value.substring(0, start) + "\n" + value.substring(end);
-                // đưa con trỏ xuống sau ký tự \n
-                textarea.selectionStart = textarea.selectionEnd = start + 1;
-
-                
-            } else {
-                // Enter thường => gửi comment
-
-             
-
-            }
-        }
-    });
-
-</script>

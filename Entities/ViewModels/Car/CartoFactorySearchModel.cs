@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -36,20 +36,41 @@ namespace Entities.ViewModels.Car
         public DateTime RegistrationTime { get; set; }
         public string ZaloStatus { get; set; } = string.Empty;
         public string Camp { get; set; } = string.Empty;
-        public int Type { get; set; } = 0;
         public string CreateTime { get; set; }
         public int Bookingid { get; set; }
         public string text_voice { get; set; }
         public string AudioPath { get; set; }
+        /// <summary>Link TTS gọi máng — reuse theo biển khi đăng ký lại (không gen N8N nếu đã có).</summary>
+        public string AudioPathMang { get; set; }
         public int TrangThai { get; set; }
+        /// <summary>
+        /// URL endpoint CMS chi nhánh nhận upload audio (vd. https://host/api/vehicleaudio/upload-audio).
+        /// Phân biệt chi nhánh bằng URL này — mỗi site config LinkReceiverAudio riêng.
+        /// </summary>
+        public string link_receiver_audio { get; set; }
+        /// <summary>
+        /// Chi nhánh SQL cho n8n upload-audio: 1 Hà Nam, 2 Long An, 3 Bình Định, 4 Bình Dương.
+        /// </summary>
+        public int location_type { get; set; }
+        /// <summary>
+        /// TTS phụ (mở rộng). Giữ text_voice cũ cho gọi cân.
+        /// Mỗi phần tử: text_voice_mode + audio_type (2 = gọi máng).
+        /// </summary>
+        public List<AudioMoreItem> audio_more { get; set; }
+    }
 
+    public class AudioMoreItem
+    {
+        public string text_voice_mode { get; set; }
+        /// <summary>1 = gọi cân, 2 = gọi máng.</summary>
+        public int audio_type { get; set; }
     }
     public class SummaryReportSearchModel
     {
         public int LoadType { get; set; }             // Loại xanh/thuong
         public string FromDate { get; set; }
         public string ToDate { get; set; }
-    
+        public string VehicleNumber { get; set; }
     }  
     public class CamModel
     {

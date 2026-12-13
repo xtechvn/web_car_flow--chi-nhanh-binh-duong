@@ -3,6 +3,7 @@ using Entities.ViewModels.Car;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
 using Repositories.IRepositories;
+using System.Collections.Generic;
 using System.Text;
 using Utilities;
 using Utilities.Contants;
@@ -22,6 +23,10 @@ namespace WEB.CMS.Services
         public int Id { get; set; }
         public bool AlreadyExists { get; set; }
         public bool Success => Id > 0;
+        /// <summary>Đã gửi queue TTS vì thiếu AudioPath/AudioPathMang.</summary>
+        public bool AudioQueued { get; set; }
+        /// <summary>true = SyncQueue OK; false = đã thử nhưng fail; null = không cần gen (đã có/reuse).</summary>
+        public bool? AudioQueueOk { get; set; }
     }
 
     /// <summary>
@@ -39,6 +44,7 @@ namespace WEB.CMS.Services
         private readonly IAllCodeRepository _allCodeRepository;
         private readonly RedisConn _redisService;
         private readonly WorkQueueClient _workQueueClient;
+        private readonly PlateAudioGuardService _plateAudioGuard;
         private readonly IConfiguration _configuration;
         private readonly string _connectionString;
 
@@ -47,7 +53,8 @@ namespace WEB.CMS.Services
             IAllCodeRepository allCodeRepository,
             RedisConn redisService,
             IConfiguration configuration,
-            IOptions<DataBaseConfig> dataBaseConfig)
+            IOptions<DataBaseConfig> dataBaseConfig,
+            PlateAudioGuardService plateAudioGuard)
         {
             _vehicleInspectionRepository = vehicleInspectionRepository;
             _allCodeRepository = allCodeRepository;
@@ -55,6 +62,7 @@ namespace WEB.CMS.Services
             _configuration = configuration;
             _workQueueClient = new WorkQueueClient(configuration);
             _connectionString = dataBaseConfig.Value.SqlServer.ConnectionString;
+            _plateAudioGuard = plateAudioGuard;
         }
 
         public static string NormalizePlate(string? plate)
@@ -117,6 +125,7 @@ namespace WEB.CMS.Services
         /// <summary>Đã có trong SQL thì trả Id cũ (AlreadyExists), chưa có thì insert.</summary>
         public async Task<ImportResult> ImportIfNotExistsAsync(RegistrationRecord record)
         {
+            ImportResult result;
             await ImportLock.WaitAsync();
             try
             {
@@ -125,30 +134,41 @@ namespace WEB.CMS.Services
                 {
                     return new ImportResult { Id = existingId.Value, AlreadyExists = true };
                 }
-                return new ImportResult { Id = await InsertAsync(record) };
+                // Chỉ giữ lock lúc ghi SQL — không giữ khi SyncQueue/Redis (tránh treo Push recovery)
+                result = await InsertSqlAsync(record);
             }
             finally
             {
                 ImportLock.Release();
             }
+
+            if (!result.Success || result.AlreadyExists)
+                return result;
+
+            var audio = await NotifyAfterInsertAsync(record);
+            result.AudioQueued = audio.Queued;
+            result.AudioQueueOk = audio.QueueOk;
+            return result;
         }
 
-        /// <summary>Gọi sp_InsertVehicleInspection; thành công thì báo realtime cho CMS và đẩy queue audio. Trả về Id (≤ 0 là lỗi).</summary>
-        private async Task<int> InsertAsync(RegistrationRecord record)
+        /// <summary>Ghi SQL + chuẩn bị Id. Realtime/audio gọi sau khi nhả ImportLock.</summary>
+        private async Task<ImportResult> InsertSqlAsync(RegistrationRecord record)
         {
-            record.AudioPath = await _vehicleInspectionRepository.GetAudioPathByVehicleNumber(record.PlateNumber);
+            // Biển đăng ký lại: reuse TTS chỉ khi URL/tên file khớp biển (chặn lan truyền audio lệch)
+            var reuse = await _vehicleInspectionRepository.GetReuseAudioByVehicleNumber(record.PlateNumber);
+            var safe = await _plateAudioGuard.FilterReuseAsync(record.PlateNumber, reuse.AudioPath, reuse.AudioPathMang);
+            record.AudioPath = safe.AudioPath;
+            record.AudioPathMang = safe.AudioPathMang;
 
             int id = _vehicleInspectionRepository.SaveVehicleInspection(record);
-            if (id <= 0) return id;
+            if (id <= 0) return new ImportResult { Id = id };
 
             record.Id = id;
             record.Bookingid = id;
-            record.text_voice = "Mời biển số xe " + record.PlateNumber + " vào cân";
-            await NotifyAfterInsertAsync(record);
-            return id;
+            return new ImportResult { Id = id };
         }
 
-        private async Task NotifyAfterInsertAsync(RegistrationRecord record)
+        private async Task<(bool Queued, bool? QueueOk)> NotifyAfterInsertAsync(RegistrationRecord record)
         {
             try
             {
@@ -165,12 +185,41 @@ namespace WEB.CMS.Services
                 LogHelper.InsertLogTelegram("RegistrationImport - Publish realtime lỗi: " + record.PlateNumber + " - " + ex.Message);
             }
 
-            if (string.IsNullOrEmpty(record.AudioPath))
+            bool needScale = string.IsNullOrWhiteSpace(record.AudioPath);
+            bool needTrough = string.IsNullOrWhiteSpace(record.AudioPathMang);
+            if (!needScale && !needTrough)
+                return (false, null);
+
+            try
             {
-                if (!_workQueueClient.SyncQueue(record))
+                // n8n luôn cần text_voice; thiếu cân hoặc chỉ thiếu máng đều gửi đủ để workflow chạy
+                record.text_voice = "Mời biển số xe " + record.PlateNumber + " vào cân";
+                // Bug 22: TTS phụ — gọi máng (n8n loop audio_more → upload audio_type=2)
+                record.audio_more = needTrough
+                    ? new List<AudioMoreItem>
+                    {
+                        new AudioMoreItem
+                        {
+                            text_voice_mode = "Xin mời xe biển số " + record.PlateNumber + " di chuyển vào máng",
+                            audio_type = VehicleAudioTypes.Trough
+                        }
+                    }
+                    : null;
+
+                // Chỉ gọi 1 lần (HTTP mgmt trước — không double-wait AMQP timeout)
+                var ok = _workQueueClient.SyncQueue(record);
+                if (!ok)
                 {
-                    _workQueueClient.SyncQueue(record);
+                    LogHelper.InsertLogTelegram(
+                        "RegistrationImport - SyncQueue audio FAIL: " + record.PlateNumber + " id=" + record.Id);
                 }
+                return (true, ok);
+            }
+            catch (Exception ex)
+            {
+                // Không để lỗi RabbitMQ làm fail API receive (SQL đã insert)
+                LogHelper.InsertLogTelegram("RegistrationImport - SyncQueue audio lỗi: " + record.PlateNumber + " - " + ex.Message);
+                return (true, false);
             }
         }
 
@@ -179,7 +228,7 @@ namespace WEB.CMS.Services
         /// </summary>
         private async Task<string> ResolveRealtimeChannelAsync(DateTime registrationTime)
         {
-            string factoryChannel = _configuration["RegistrationConsumer:RealtimeChannel"] ?? "Add_ReceiveRegistration_BinhDinh";
+            string factoryChannel = _configuration["RegistrationConsumer:RealtimeChannel"] ?? "Add_ReceiveRegistration_BinhDuong";
             string registeredChannel = _configuration["RegistrationConsumer:RealtimeChannelRegistered"]
                                        ?? (factoryChannel.EndsWith("_DK", StringComparison.Ordinal)
                                            ? factoryChannel

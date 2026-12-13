@@ -1,0 +1,39 @@
+﻿@using Entities.ViewModels.Car
+@model List<CartoFactoryModel>
+@{
+    Layout = null;
+    string PillClass(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "load-pill load-pill--thuong";
+        if (name.IndexOf("Xanh", StringComparison.OrdinalIgnoreCase) >= 0) return "load-pill load-pill--xanh";
+        if (name.IndexOf("Đỏ", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Do", StringComparison.OrdinalIgnoreCase) >= 0)
+            return "load-pill load-pill--do";
+        return "load-pill load-pill--thuong";
+    }
+}
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Giờ xử lý tài (CS)</th>
+            <th>Biển số xe</th>
+            <th class="num">Số xe (Điện thoại CS)</th>
+            <th>Nhóm tài</th>
+        </tr>
+    </thead>
+    <tbody id="dataBody-scale">
+        @if (Model != null)
+        {
+            foreach (var item in Model)
+            {
+                // Giữ giờ xử lý đăng tài sau B3→B4 (ProcessingIsLoadingDate); fallback giờ vào cân
+                var t = item.ProcessingIsLoadingDate ?? item.VehicleWeighingTimeComeIn;
+                <tr class="waiting_scale_@item.Id">
+                    <td>@(t != null ? ((DateTime)t).ToString(CmsDateDisplay.DateTimeFormat) : "")</td>
+                    <td>@(item.VehicleNumber ?? "")</td>
+                    <td class="num">@item.PhoneNumber</td>
+                    <td><span class="@PillClass(item.LoadTypeName)">@(item.LoadTypeName ?? "")</span></td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>

@@ -26,11 +26,13 @@ namespace Repositories.Repositories
         private readonly VehicleInspectionDAL _VehicleInspectionDAL;
         private readonly AllCodeDAL _AllCodeDAL;
         private readonly ObdConfigDAL _ObdConfigDAL;
+        private readonly InspectionDAL _InspectionDAL;
         public VehicleInspectionRepository(IOptions<DataBaseConfig> dataBaseConfig)
         {
             _VehicleInspectionDAL = new VehicleInspectionDAL(dataBaseConfig.Value.SqlServer.ConnectionString);
             _AllCodeDAL = new AllCodeDAL(dataBaseConfig.Value.SqlServer.ConnectionString);
             _ObdConfigDAL = new ObdConfigDAL(dataBaseConfig.Value.SqlServer.ConnectionString);
+            _InspectionDAL = new InspectionDAL(dataBaseConfig.Value.SqlServer.ConnectionString);
         }
         //danh sách xe đăng ký
         public async Task<List<CartoFactoryModel>> GetListRegisteredVehicle(CartoFactorySearchModel searchModel)
@@ -49,7 +51,9 @@ namespace Repositories.Repositories
 
                 searchModel.RegistrationTime = expireAt;
 
-                return await _VehicleInspectionDAL.GetListRegisteredVehicle(searchModel);
+                var data = await _VehicleInspectionDAL.GetListRegisteredVehicle(searchModel);
+                await AttachInspectionStatus(data);
+                return data;
             }
             catch (Exception ex)
             {
@@ -75,6 +79,7 @@ namespace Repositories.Repositories
 
                 var data = await _VehicleInspectionDAL.GetListCartoFactory(searchModel);
                 await AttachObdList(data);
+                await AttachInspectionStatus(data);
                 return data;
             }
             catch (Exception ex)
@@ -103,6 +108,31 @@ namespace Repositories.Repositories
                 }
             }
         }
+
+        /// <summary>
+        /// Gắn lại TT đăng kiểm theo ExpirationDate mới nhất của biển số
+        /// (SP JOIN Inspection có thể dính bản ghi cũ → báo Hết hạn sai).
+        /// </summary>
+        private async Task AttachInspectionStatus(List<CartoFactoryModel> data)
+        {
+            if (data == null || data.Count == 0) return;
+            var map = await _InspectionDAL.GetLatestExpirationByPlatesAsync(data.Select(x => x.VehicleNumber));
+            foreach (var item in data)
+            {
+                DateTime? exp = null;
+                var key = NormalizePlateKey(item.VehicleNumber);
+                if (!string.IsNullOrEmpty(key) && map.TryGetValue(key, out var found))
+                    exp = found;
+                item.TrangThai = InspectionRepository.ResolveInspectionStatusCode(exp);
+            }
+        }
+
+        private static string NormalizePlateKey(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "";
+            var chars = value.ToUpperInvariant().Where(ch => char.IsLetterOrDigit(ch) || ch == '/').ToArray();
+            return new string(chars);
+        }
         public async Task<int> UpdateCar(VehicleInspectionUpdateModel model)
         {
             try
@@ -116,6 +146,32 @@ namespace Repositories.Repositories
             }
         }
 
+        public async Task<int?> AssignLoadingOrder(int id)
+        {
+            try
+            {
+                return await Task.FromResult(_VehicleInspectionDAL.AssignLoadingOrder(id));
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("AssignLoadingOrder - VehicleInspectionRepository: " + ex);
+                return null;
+            }
+        }
+
+        public async Task<int> UpdateCheckerForklift(int id, string checkerName, string forkliftName)
+        {
+            try
+            {
+                return await Task.FromResult(_VehicleInspectionDAL.UpdateCheckerForklift(id, checkerName, forkliftName));
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateCheckerForklift - VehicleInspectionRepository: " + ex);
+                return -1;
+            }
+        }
+
         public async Task<CartoFactoryModel> GetDetailtVehicleInspection(int id)
         {
             try
@@ -124,6 +180,7 @@ namespace Repositories.Repositories
                 if (detail != null)
                 {
                     await AttachObdList(new List<CartoFactoryModel> { detail });
+                    await AttachInspectionStatus(new List<CartoFactoryModel> { detail });
                 }
                 return detail;
             }
@@ -153,11 +210,24 @@ namespace Repositories.Repositories
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("SaveVehicleInspection - VehicleInspectionRepository: " + ex);
+                LogHelper.InsertLogTelegram("GetAudioPathByVehicleNumber - VehicleInspectionRepository: " + ex);
             }
-            return null;
+            return Task.FromResult<string>(null);
         }
-        public async Task<List<CartoFactoryModel>> GetListVehicleInspectionSynthetic(DateTime? FromDate, DateTime? ToDate, int LoadType)
+
+        public async Task<(string AudioPath, string AudioPathMang)> GetReuseAudioByVehicleNumber(string VehicleNumber)
+        {
+            try
+            {
+                return await _VehicleInspectionDAL.GetReuseAudioByVehicleNumber(VehicleNumber);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("GetReuseAudioByVehicleNumber - VehicleInspectionRepository: " + ex);
+            }
+            return (null, null);
+        }
+        public async Task<List<CartoFactoryModel>> GetListVehicleInspectionSynthetic(DateTime? FromDate, DateTime? ToDate, int LoadType, string vehicleNumber = null)
         {
             try
             {
@@ -180,13 +250,24 @@ namespace Repositories.Repositories
                 }
 
 
-                return await _VehicleInspectionDAL.GetListVehicleInspectionSynthetic(FromDate, ToDate, LoadType);
+                var data = await _VehicleInspectionDAL.GetListVehicleInspectionSynthetic(FromDate, ToDate, LoadType);
+                if (data == null || string.IsNullOrWhiteSpace(vehicleNumber)) return data;
+
+                var kw = NormalizePlate(vehicleNumber);
+                if (kw.Length == 0) return data;
+                return data.Where(x => NormalizePlate(x.VehicleNumber).Contains(kw)).ToList();
             }
             catch (Exception ex)
             {
                 LogHelper.InsertLogTelegram("GetListVehicleInspectionSynthetic - VehicleInspectionRepository: " + ex);
             }
             return null;
+        }
+
+        private static string NormalizePlate(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return "";
+            return value.Replace("-", "").Replace(" ", "").ToUpperInvariant();
         }
         public async Task<TotalVehicleInspection> CountTotalVehicleInspectionSynthetic(DateTime? FromDate, DateTime? ToDate)
         {
@@ -237,7 +318,7 @@ namespace Repositories.Repositories
             {
                 LogHelper.InsertLogTelegram("GetTotalWeightByHour - VehicleInspectionRepository: " + ex);
             }
-            return null;
+            return new List<TotalWeightByHourModel>();
         }
         public async Task<List<TotalWeightByHourModel>> GetTotalWeightByWeightGroup(DateTime? RegistrationTime)
         {
@@ -248,9 +329,9 @@ namespace Repositories.Repositories
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("GetTotalWeightByHour - VehicleInspectionRepository: " + ex);
+                LogHelper.InsertLogTelegram("GetTotalWeightByWeightGroup - VehicleInspectionRepository: " + ex);
             }
-            return null;
+            return new List<TotalWeightByHourModel>();
         }
         public async Task<List<TotalWeightByHourModel>> GetTotalWeightByTroughType(DateTime? RegistrationTime)
         {
@@ -263,7 +344,7 @@ namespace Repositories.Repositories
             {
                 LogHelper.InsertLogTelegram("GetTotalWeightByTroughType - VehicleInspectionRepository: " + ex);
             }
-            return null;
+            return new List<TotalWeightByHourModel>();
         }
 
         public async Task<List<CartoFactoryModel>> GetListVehicleProcessingIsLoading(CartoFactorySearchModel searchModel)
@@ -280,7 +361,20 @@ namespace Repositories.Repositories
                 var now = DateTime.Now;
                 var expireAt = new DateTime(now.Year, now.Month, now.Day, hours, minutes, 0);
                 searchModel.RegistrationTime = expireAt;
-                return await _VehicleInspectionDAL.GetListVehicleProcessingIsLoading(searchModel);
+                var data = await _VehicleInspectionDAL.GetListVehicleProcessingIsLoading(searchModel);
+                // #19: rank lại TT Đăng tài theo giờ đến NM trong đợt (1..n), rồi load lại số
+                if (data != null)
+                {
+                    var seed = data.FirstOrDefault(x => x.VehicleArrivalDate.HasValue);
+                    if (seed != null)
+                    {
+                        _VehicleInspectionDAL.AssignLoadingOrder(seed.Id);
+                        data = await _VehicleInspectionDAL.GetListVehicleProcessingIsLoading(searchModel)
+                               ?? data;
+                    }
+                }
+                await AttachObdList(data);
+                return data;
             }
             catch (Exception ex)
             {
@@ -305,6 +399,7 @@ namespace Repositories.Repositories
                 var data = await _VehicleInspectionDAL.GetListVehicleWeighedInput(searchModel);
                 await AttachObdList(data);
                 await AttachWeighInSkuList(data);
+                await AttachInspectionStatus(data);
                 return data;
             }
             catch (Exception ex)
@@ -350,6 +445,41 @@ namespace Repositories.Repositories
         public async Task<int> ClearWeighInSkuByVehicleId(int vehicleInspectionId)
         {
             return await _VehicleInspectionDAL.ClearWeighInSkuByVehicleId(vehicleInspectionId);
+        }
+
+        private async Task AttachMultiWeightList(List<CartoFactoryModel> data)
+        {
+            if (data == null || data.Count == 0) return;
+            var links = await _VehicleInspectionDAL.GetMultiWeightByVehicleIds(data.Select(x => x.Id));
+            var map = (links ?? new List<VehicleMultiWeightModel>())
+                .GroupBy(x => x.VehicleInspectionId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var item in data)
+            {
+                item.MultiWeightList = map.TryGetValue(item.Id, out var list)
+                    ? list
+                    : new List<VehicleMultiWeightModel>();
+            }
+        }
+
+        public Task<List<VehicleMultiWeightModel>> GetMultiWeightByVehicleIds(IEnumerable<int> vehicleIds)
+        {
+            return _VehicleInspectionDAL.GetMultiWeightByVehicleIds(vehicleIds);
+        }
+
+        public async Task<VehicleMultiWeightModel> InsertMultiWeight(int vehicleInspectionId, byte weightKind, decimal weight, int? userId)
+        {
+            return await _VehicleInspectionDAL.InsertMultiWeight(vehicleInspectionId, weightKind, weight, userId);
+        }
+
+        public async Task<(int result, int vehicleId, byte kind, decimal parentSum)> UpdateMultiWeight(long id, decimal weight, int? userId)
+        {
+            return await _VehicleInspectionDAL.UpdateMultiWeight(id, weight, userId);
+        }
+
+        public async Task<(int result, int vehicleId, byte kind, decimal parentSum)> DeleteMultiWeight(long id)
+        {
+            return await _VehicleInspectionDAL.DeleteMultiWeight(id);
         }
         public async Task<List<CartoFactoryModel>> GetListVehicleCarCallList(CartoFactorySearchModel searchModel)
         {
@@ -411,7 +541,10 @@ namespace Repositories.Repositories
                 var now = DateTime.Now;
                 var expireAt = new DateTime(now.Year, now.Month, now.Day, hours, minutes, 0);
                 searchModel.RegistrationTime = expireAt;
-                return await _VehicleInspectionDAL.GetListVehicleListVehicles(searchModel);
+                var data = await _VehicleInspectionDAL.GetListVehicleListVehicles(searchModel);
+                await AttachObdList(data);
+                await AttachMultiWeightList(data);
+                return data;
             }
             catch (Exception ex)
             {
@@ -454,7 +587,19 @@ namespace Repositories.Repositories
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("GetListTroughWeightByVehicleInspectionId - VehicleInspectionRepository: " + ex);
+                LogHelper.InsertLogTelegram("UpdateTroughWeight - VehicleInspectionRepository: " + ex);
+            }
+            return -1;
+        }
+        public async Task<int> DeleteTroughWeightByVehicleAndType(int vehicleInspectionId, int troughType)
+        {
+            try
+            {
+                return await _VehicleInspectionDAL.DeleteTroughWeightByVehicleAndType(vehicleInspectionId, troughType);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("DeleteTroughWeightByVehicleAndType - VehicleInspectionRepository: " + ex);
             }
             return -1;
         }
@@ -492,6 +637,30 @@ namespace Repositories.Repositories
             catch (Exception ex)
             {
                 LogHelper.InsertLogTelegram("UpdateVehicleLoadTaken - VehicleInspectionRepository: " + ex);
+            }
+            return 0;
+        }
+        public async Task<int> UpdateDiffClassify(int id, int diffClassify)
+        {
+            try
+            {
+                return await _VehicleInspectionDAL.UpdateDiffClassify(id, diffClassify);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateDiffClassify - VehicleInspectionRepository: " + ex);
+            }
+            return 0;
+        }
+        public async Task<int> UpdateNetWeightRepeatTruck(int id, decimal? netWeightRepeat, decimal? netWeightTruck, int? updatedBy)
+        {
+            try
+            {
+                return await _VehicleInspectionDAL.UpdateNetWeightRepeatTruck(id, netWeightRepeat, netWeightTruck, updatedBy);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateNetWeightRepeatTruck - VehicleInspectionRepository: " + ex);
             }
             return 0;
         }

@@ -1,33 +1,49 @@
 ﻿$(document).ready(function () {
-
     _detail_summary_report.init();
+    var plateTimer = null;
+    $('#vehicleNumber').on('keyup', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            _detail_summary_report.refresh();
+            return;
+        }
+        clearTimeout(plateTimer);
+        plateTimer = setTimeout(function () {
+            _detail_summary_report.refresh();
+        }, 300);
+    });
 });
 let revenuChartInstance = null;
 var _detail_summary_report = {
+    _lastFrom: null,
+    _lastTo: null,
     init: function () {
-        var model = {
-            FromDate: null,
-            ToDate: null,
+        _detail_summary_report.applyRange(null, null);
+    },
+    buildModel: function (fromDate, toDate) {
+        return {
+            FromDate: fromDate,
+            ToDate: toDate,
             LoadType: $('#loadType').val(),
-        }
-        _detail_summary_report.GetDailyStatistics(model)
-
+            VehicleNumber: $.trim($('#vehicleNumber').val() || '')
+        };
+    },
+    applyRange: function (fromDate, toDate) {
+        _detail_summary_report._lastFrom = fromDate;
+        _detail_summary_report._lastTo = toDate;
+        _detail_summary_report.GetDailyStatistics(_detail_summary_report.buildModel(fromDate, toDate));
+    },
+    refresh: function () {
+        _detail_summary_report.GetDailyStatistics(
+            _detail_summary_report.buildModel(_detail_summary_report._lastFrom, _detail_summary_report._lastTo)
+        );
     },
     Seach: function () {
         var text = $('#date_time_Car').val();
-        parse_value = text.split(' ')[0].split('-')
+        var parse_value = text.split(' ')[0].split('-');
         var datetime = parse_value[2] + '/' + parse_value[1] + '/' + parse_value[0];
-        var model = {
-            FromDate: datetime,
-            ToDate: datetime,
-            LoadType: $('#loadType').val(),
-        }
-        _detail_summary_report.GetDailyStatistics(model)
-        /*    _summary_report.GetTotalWeightByHour(datetime);
-            _summary_report.GetProductivityStatistics(datetime);*/
+        _detail_summary_report.applyRange(datetime, datetime);
     },
-
-
     GetDailyStatistics: function (model) {
         $.ajax({
             url: "/SummaryReport/DailyStatistics",
@@ -46,7 +62,6 @@ var _detail_summary_report = {
         const now = new Date();
         let fromDate, toDate;
 
-        // Reset giờ về 0:00 để so sánh chính xác
         function startOfDay(date) {
             return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0).toLocaleDateString("en-GB");
         }
@@ -55,35 +70,35 @@ var _detail_summary_report = {
         }
 
         switch (value) {
-            case "1": // Hôm nay
+            case "1":
                 fromDate = startOfDay(now);
                 toDate = endOfDay(now);
                 break;
-            case "2": // Hôm qua
+            case "2":
                 const yesterday = new Date(now);
                 yesterday.setDate(now.getDate() - 1);
                 fromDate = startOfDay(yesterday);
                 toDate = endOfDay(yesterday);
                 break;
-            case "3": // Tuần này
-                const day = now.getDay() === 0 ? 7 : now.getDay(); // Chủ nhật = 7
+            case "3":
+                const day = now.getDay() === 0 ? 7 : now.getDay();
                 fromDate = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (day - 1)));
                 toDate = endOfDay(now);
                 break;
-            case "4": // Tuần trước
+            case "4":
                 const lastWeek = new Date(now);
                 const lastWeekDay = lastWeek.getDay() === 0 ? 7 : lastWeek.getDay();
                 lastWeek.setDate(now.getDate() - lastWeekDay - 6);
                 fromDate = startOfDay(lastWeek);
-                const toLastWeek = new Date(fromDate);
-                toLastWeek.setDate(fromDate.getDate() + 6);
+                const toLastWeek = new Date(lastWeek);
+                toLastWeek.setDate(lastWeek.getDate() + 6);
                 toDate = endOfDay(toLastWeek);
                 break;
-            case "5": // Tháng này
+            case "5":
                 fromDate = startOfDay(new Date(now.getFullYear(), now.getMonth(), 1));
                 toDate = endOfDay(new Date(now.getFullYear(), now.getMonth() + 1, 0));
                 break;
-            case "6": // Tháng trước
+            case "6":
                 const lastMonth = now.getMonth() - 1;
                 const year = lastMonth < 0 ? now.getFullYear() - 1 : now.getFullYear();
                 const month = (lastMonth + 12) % 12;
@@ -94,33 +109,18 @@ var _detail_summary_report = {
                 fromDate = null;
                 toDate = null;
         }
-        var model = {
-            FromDate: fromDate,
-            ToDate: toDate,
-            LoadType: $('#loadType').val(),
-        }
-        _detail_summary_report.GetDailyStatistics(model)
-        
+        _detail_summary_report.applyRange(fromDate, toDate);
     },
-
     Export: function () {
-        var text = $('#date_time_Car').val();
-        parse_value = text.split(' ')[0].split('-')
-        var datetime = parse_value[2] + '/' + parse_value[1] + '/' + parse_value[0];
-        var model = {
-            FromDate: datetime,
-            ToDate: datetime,
-            LoadType: $('#loadType').val(),
-        }
+        var model = _detail_summary_report.buildModel(_detail_summary_report._lastFrom, _detail_summary_report._lastTo);
         $('#btnExport').prop('disabled', true);
-
-        _global_function.AddLoading()
+        _global_function.AddLoading();
         $.ajax({
             url: "/SummaryReport/ExportExcel",
             type: "Post",
             data: { SearchModel: model },
             success: function (result) {
-                _global_function.RemoveLoading()
+                _global_function.RemoveLoading();
                 $('#btnExport').prop('disabled', false);
                 if (result.isSuccess) {
                     _msgalert.success(result.message);
@@ -133,4 +133,4 @@ var _detail_summary_report = {
             }
         });
     },
-}
+};

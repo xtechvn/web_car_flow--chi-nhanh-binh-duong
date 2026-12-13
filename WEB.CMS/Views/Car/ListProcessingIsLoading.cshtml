@@ -1,11 +1,15 @@
-﻿@using Entities.ViewModels.Car;
+@using Entities.ViewModels.Car;
 @using Entities.Models;
+@using System.Linq;
 @{
     Layout = null;
     var AllCode = (List<AllCode>)ViewBag.AllCode;
-    var AllCode2 = (List<AllCode>)ViewBag.AllCode2;
+    var AllCode2 = ((List<AllCode>)ViewBag.AllCode2 ?? new List<AllCode>())
+        .Where(x => x.CodeValue != 2)
+        .ToList();
     var AllCode3 = (List<AllCode>)ViewBag.AllCode3;
     var AllCode4 = (List<AllCode>)ViewBag.AllCode4;
+    var isProcessed = ViewBag.type == 1;
 }
 @model List<CartoFactoryModel>
 <style>
@@ -28,95 +32,154 @@
         color: #fff;
     }
 
-    .badge-danger {
-        background-color: red; /* đỏ */
+    .badge-danger { background-color: red; }
+    .badge-warning { background-color: orange; }
+    .badge-success { background-color: #4BAC4D; }
+
+    .data-table.processing-loading-table th {
+        vertical-align: middle !important;
     }
 
-    .badge-warning {
-        background-color: orange; /* vang */
+    .data-table.processing-loading-table th.obd-col,
+    .data-table.processing-loading-table td.obd-col {
+        max-width: 280px !important;
+        min-width: 240px !important;
+        width: 240px !important;
+        white-space: normal !important;
     }
 
-    .badge-success {
-        background-color: #4BAC4D; /* xanh */
+    .data-table.processing-loading-table th.obd-col {
+        text-align: center !important;
+        vertical-align: middle !important;
+    }
+
+    .data-table.processing-loading-table td.obd-col {
+        vertical-align: middle !important;
+        text-align: left !important;
+    }
+
+    .data-table.processing-loading-table td.obd-col .obd-token {
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow: visible;
+    }
+
+    .data-table.processing-loading-table .obd-token__chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        width: 100%;
+    }
+
+    .data-table.processing-loading-table .obd-token__chip {
+        width: auto;
+        max-width: 100%;
+        flex: 0 1 auto;
+    }
+
+    .data-table.processing-loading-table .obd-token__chip-text {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: nowrap;
+        max-width: none;
+    }
+
+    .data-table.processing-loading-table th.col-customer,
+    .data-table.processing-loading-table td.col-customer {
+        max-width: 280px !important;
+        min-width: 220px !important;
+        width: 260px !important;
+        white-space: normal !important;
+        vertical-align: middle !important;
+        word-break: break-word;
+    }
+
+    .data-table.processing-loading-table td.col-customer .customer-name-wrap {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    /* Hiển thị đúng chuỗi Frontend nhập — không tách từ / không hoa hóa / không bold */
+    .data-table.processing-loading-table .js-customer-text {
+        flex: 1;
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 400 !important;
+        line-height: 1.4;
+        color: #111827;
+        white-space: normal;
+        word-break: break-word;
+        text-align: left;
+        letter-spacing: normal;
+        word-spacing: normal;
+        text-transform: none !important;
+    }
+
+    /* Ẩn cột TL thực tế */
+    .data-table.processing-loading-table th.col-tl,
+    .data-table.processing-loading-table td.col-tl {
+        display: none !important;
+    }
+
+    /* Bỏ cột OBD ở bước 2 */
+    .data-table.processing-loading-table th.obd-col,
+    .data-table.processing-loading-table td.obd-col {
+        display: none !important;
     }
 
 </style>
+
+@{
+    var headerHtml = @"
+            <tr>
+                <th class=""pin pin-tt th-stack"">TT<br /><span class=""th-sub"">Đăng tài</span></th>
+                <th class=""pin pin-time th-stack"">Giờ<br /><span class=""th-sub"">xe đến</span></th>
+                <th class=""pin pin-plate th-stack"">Biển số<br /><span class=""th-sub"">xe</span></th>
+                <th class=""th-stack"">TT<br /><span class=""th-sub"">đăng kiểm</span></th>
+                <th class=""th-stack"">Tải trọng xe<br /><span class=""th-sub"">(kg)</span></th>
+                <th class=""col-customer th-stack"">Mã số<br /><span class=""th-sub"">khách hàng</span></th>
+                <th class=""obd-col th-stack"">OBD<br /><span class=""th-sub"">nhận hàng</span></th>
+                <th class=""col-tl th-stack"" style=""display:none"">TL thực tế<br /><span class=""th-sub"">(kg)</span></th>
+                <th class=""th-stack"">KH<br /><span class=""th-sub"">ghi chú</span></th>
+                <th class=""th-stack"">BV<br /><span class=""th-sub"">ghi chú</span></th>
+                <th class=""th-stack"">CS<br /><span class=""th-sub"">ghi chú</span></th>
+                <th class=""th-stack"">CS<br /><span class=""th-sub"">nội bộ</span></th>
+                <th class=""th-stack"">Phân loại<br /><span class=""th-sub"">(bao/xá)</span></th>
+                <th class=""pin pin-nhom th-stack"">Nhóm<br /><span class=""th-sub"">tải</span></th>
+                <th class=""pin pin-status th-stack"">Tình<br /><span class=""th-sub"">trạng</span></th>
+            </tr>";
+}
+
 @if (Model != null && Model.Count > 0)
 {
-    <table class="data-table">
+    <table class="data-table processing-loading-table">
         <thead>
-            <tr>
-                <th>STT</th>
-                <th>Giờ xe đến</th>
-                <th>Biển số xe</th>
-                <th style="min-width:250px;">Tên khách hàng (Trại, đại lý)</th>
-                <th>Tên lái xe</th>
-
-                <th>KH Ghi chú</th>
-                <th>BV ghi chú</th>
-                <th>CS ghi chú</th>
-                <th>TT đăng kiểm</th>
-                <th>Tải trọng xe (kg)</th>
-                <th style="max-width:150px;">TL thực tế (kg)</th>
-                <th>KH nội bộ</th>
-                <th>Nhóm tài</th>
-                <th>Tình trạng</th>
-            </tr>
+            @Html.Raw(headerHtml)
         </thead>
         <tbody id="dataBody-@ViewBag.type">
             @foreach (var item in Model)
             {
-                <tr class="CartoFactory_@item.Id" data-queue="@(((DateTime)item.VehicleArrivalDate).ToString("HH:mm dd/MM/yyyy"))">
-                    <td>
-                        @item.RecordNumber
-                    </td>
-                    <td>@(item.VehicleArrivalDate != null ? ((DateTime)item.VehicleArrivalDate).ToString("HH:mm dd/MM/yyyy") : "")</td>
-                    <td>
-                        @item.VehicleNumber
-                        @if (ViewBag.type == 0)
+                var sortDate = isProcessed
+                    ? (item.ProcessingIsLoadingDate ?? item.VehicleArrivalDate)
+                    : item.VehicleArrivalDate;
+                var queueKey = sortDate.HasValue
+                    ? new DateTimeOffset(sortDate.Value).ToUnixTimeMilliseconds().ToString()
+                    : long.MaxValue.ToString();
+                <tr class="CartoFactory_@item.Id" data-queue="@queueKey" data-loading-order="@(item.LoadingOrder ?? 0)" data-plate="@item.VehicleNumber" data-weight-max="@item.VehicleWeightMax.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                    <td class="pin pin-tt tt-dang-tai">@(item.LoadingOrder ?? item.DisplayStt)</td>
+                    <td class="pin pin-time">@(item.VehicleArrivalDate != null ? ((DateTime)item.VehicleArrivalDate).ToString(CmsDateDisplay.DateTimeFormat) : "")</td>
+                    <td class="pin pin-plate td-plate em-plate">
+                        <span class="js-plate-text">@item.VehicleNumber</span>
+                        @if (!isProcessed)
                         {
-                            <a class="cursor-pointer" style="margin-left:10px;" onclick="_processing_is_loading.AddOrUpdateVehicleNumber(@item.Id)" title="Chỉnh sửa biển số xe">
+                            <a class="cursor-pointer js-edit-plate" style="margin-left:8px;" onclick="_processing_is_loading.AddOrUpdateVehicleNumber(@item.Id)" title="Chỉnh sửa biển số xe">
                                 <i class="icon-edit"></i>
                             </a>
                         }
-
                     </td>
-                    <td>
-                        <div style="display: flex; align-items: center">
-                            <div style="white-space: pre-line;">
-                                @item.CustomerName
-
-                            </div>
-                            <div>
-                                @if (ViewBag.type == 0)
-                                {
-                                    <a class="cursor-pointer" style="margin-left:10px;" onclick="_processing_is_loading.AddOrUpdateNamePopup(@item.Id)" title="Chỉnh sửa khách hàng">
-                                        <i class="icon-edit"></i>
-                                    </a>
-                                }
-                            </div>
-                        </div>
-                    </td>
-                    <td>
-                        <div>@item.DriverName</div>
-                        <div>@item.PhoneNumber</div>
-
-                    </td>
-                    <td>@item.LicenseNumber</td>
-                    <td>@item.ProtectNotes</td>
-                    <td>
-                     @if(ViewBag.type == 0){
-                      <textarea  class="CS_Note" name="CS_Note" value="@item.CSNotes">@item.CSNotes</textarea>  
-                     }else{
-                          <div style="display: flex; align-items: center">
-                            <div style="white-space: pre-line;">
-                             @item.CSNotes
-                            </div>                      
-                        </div> 
-                     }
-                    
-                    </td>
-                    <td>
+                    <td class="js-insp-status-cell">
+                        <span class="js-insp-status">
                         @{
                             switch (item.TrangThai)
                             {
@@ -132,19 +195,62 @@
                                 case 4:
                                     @:<span class="badge badge-danger">Hết hạn</span>
                                     break;
-
                             }
                         }
-                        @if (ViewBag.type == 0)
+                        </span>
+                        @if (!isProcessed)
                         {
-                            <a class="cursor-pointer" style="margin-left:10px;" onclick="_inspection.ShowAddOrUpdate(@item.InspectionId)" title="Chỉnh sửa đăng kiểm">
+                            <a href="javascript:;" class="cursor-pointer js-edit-inspection" style="margin-left:10px;"
+                               data-insp-id="@item.InspectionId"
+                               data-plate="@(item.VehicleNumber ?? "")"
+                               title="Chỉnh sửa đăng kiểm">
                                 <i class="icon-edit"></i>
                             </a>
                         }
                     </td>
-                    <td>@(((decimal)item.VehicleWeightMax).ToString("N0"))</td>
-                    <td>
-                        @if (ViewBag.type == 1)
+                    <td class="js-insp-weight-max em-weight-max text-right">@Math.Round((decimal)item.VehicleWeightMax, 0).ToString("N0")</td>
+                    <td class="col-customer">
+                        <div class="customer-name-wrap">
+                            <div class="js-customer-text" title="@(item.CustomerName ?? "")">@(item.CustomerName ?? "")</div>
+                            @if (!isProcessed)
+                            {
+                                <a class="cursor-pointer js-edit-customer" onclick="_processing_is_loading.AddOrUpdateNamePopup(@item.Id)" title="Chỉnh sửa khách hàng">
+                                    <i class="icon-edit"></i>
+                                </a>
+                            }
+                        </div>
+                    </td>
+                    <td class="obd-col">
+                        @{
+                            var viObd = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+                            var obdTotal = item.ObdList != null ? item.ObdList.Sum(x => x.NetWeight) : 0m;
+                            var obdTotalText = obdTotal.ToString("#,##0.###", viObd);
+                        }
+                        <div class="obd-token" data-vehicle-id="@item.Id">
+                            <div class="obd-token__total">Tổng: <b class="obd-token__total-value">@obdTotalText</b> kg</div>
+                            <div class="obd-token__chips">
+                                @if (item.ObdList != null)
+                                {
+                                    foreach (var obd in item.ObdList)
+                                    {
+                                        var nwVi = obd.NetWeight.ToString("#,##0.###", viObd);
+                                        <span class="obd-token__chip" data-obd-id="@obd.ObdId" data-delivery="@obd.Delivery" data-net-weight="@obd.NetWeightText" title="Net Weight: @nwVi kg">
+                                            <span class="obd-token__chip-text">@obd.Delivery</span>
+                                            <button type="button" class="obd-token__chip-remove" title="Gỡ">&times;</button>
+                                        </span>
+                                    }
+                                }
+                            </div>
+                            <span class="obd-token__input-wrap">
+                                <input type="text" class="obd-token__input" placeholder="Nhập mã OBD" inputmode="numeric" autocomplete="off" maxlength="18" />
+                                <button type="button" class="obd-token__input-clear" title="Xóa" style="display:none;">&times;</button>
+                            </span>
+                            <button type="button" class="obd-token__add" title="Thêm OBD">+</button>
+                            <div class="obd-token__dropdown" style="display:none;"></div>
+                        </div>
+                    </td>
+                    <td class="col-tl">
+                        @if (isProcessed)
                         {
                             <div class="">
                                 <p class="  Vehicle-Status currency">
@@ -160,16 +266,38 @@
                                            class="input-form VehicleLoadTaken currency"
                                            maxlength="8"
                                            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0,8);"
-                                           placeholder="Vui lòng nhập trọng lượng thực tế" value="@(item.VehicleLoadTaken >0?((decimal)item.VehicleLoadTaken).ToString("N0"):"")" />
+                                           placeholder="Nhập trọng lượng" value="@(item.VehicleLoadTaken >0?((decimal)item.VehicleLoadTaken).ToString("N0"):"")" />
                                 </p>
                             </div>
                         }
-                    </td>               
+                    </td>
+                    <td>@item.LicenseNumber</td>
+                    <td>@item.ProtectNotes</td>
                     <td>
-                         @item.RankName
+                        <textarea class="CS_Note" name="CS_Note">@item.CSNotes</textarea>
                     </td>
                     <td>
-                        @if (ViewBag.type == 1)
+                        <textarea class="CS_Internal_Note" name="CS_Internal_Note">@item.CSInternalNotes</textarea>
+                    </td>
+                    <td>
+                        @if (!isProcessed)
+                        {
+                            <select class="goods-type-select PIL_GoodsType" data-id="@item.Id" title="Phân loại hàng">
+                                @if (item.GoodsType == null)
+                                {
+                                    <option value="" selected>Blank</option>
+                                }
+                                <option value="0" @(item.GoodsType == 0 ? "selected" : null)>Hàng bao</option>
+                                <option value="1" @(item.GoodsType == 1 ? "selected" : null)>Hàng xá</option>
+                            </select>
+                        }
+                        else
+                        {
+                            @(item.GoodsType == 1 ? "Hàng xá" : item.GoodsType == 0 ? "Hàng bao" : "")
+                        }
+                    </td>
+                    <td class="pin pin-nhom">
+                        @if (isProcessed)
                         {
                             <div class="">
                                 <p class="  Vehicle-Status" data-type="1">
@@ -186,15 +314,11 @@
                                     if (allcode.CodeValue == 0)
                                     {
                                         @:{"text":"@allcode.Description","class":"status-green","value":"@allcode.CodeValue"}@(allcode != AllCode2.Last() ? "," : "")
-
                                     }
                                     else
                                     {
                                         @:{"text":"@allcode.Description","class":"status-normal","value":"@allcode.CodeValue"}@(allcode != AllCode2.Last() ? "," : "")
-
                                     }
-
-
                                 }
                                                         ]'>
                                     @item.LoadTypeName
@@ -202,14 +326,12 @@
                             </div>
                         }
                     </td>
-                    <td>
+                    <td class="pin pin-status">
                         <div class="status-dropdown">
                             <button class="dropdown-toggle " data-options='[
                             @foreach (var allcode in AllCode)
                             {
-
                                 @:{"text":"@allcode.Description","value":"@allcode.CodeValue"}@(allcode != AllCode.Last() ? "," : "")
-
                             }
                                                 ]'>
                                 @item.LoadingStatusName
@@ -217,36 +339,17 @@
                         </div>
                     </td>
                 </tr>
-
             }
-
         </tbody>
     </table>
 }
 else
 {
-    <table class="data-table">
+    <table class="data-table processing-loading-table">
         <thead>
-            <tr>
-                <th>STT</th>
-                <th>Giờ xe đến</th>
-                <th>Biển số xe</th>
-                <th>Tên khách hàng (Trại, đại lý)</th>
-                <th>Tên lái xe</th>
-
-                <th>KH Ghi chú</th>
-                <th>BV ghi chú</th>
-                <th>CS ghi chú</th>
-                <th>TT đăng kiểm</th>
-                <th>Tải trọng xe (kg)</th>
-                <th style="max-width:150px;">TL thực tế (kg)</th>
-                <th>KH nội bộ</th>
-                <th>Nhóm tài</th>
-                <th>Tình trạng</th>
-            </tr>
+            @Html.Raw(headerHtml)
         </thead>
         <tbody id="dataBody-@ViewBag.type">
         </tbody>
     </table>
 }
-

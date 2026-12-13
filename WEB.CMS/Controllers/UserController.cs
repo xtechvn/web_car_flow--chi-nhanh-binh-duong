@@ -313,6 +313,46 @@ namespace WEB.CMS.Controllers
             }
 
         }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateUserRole(int userId, int[] arrRole)
+        {
+            try
+            {
+                var rs = await _UserRepository.UpdateUserRole(userId, arrRole);
+                if (rs > 0)
+                {
+                    _redisConn.clear(CacheName.USER_ROLE + userId + "_" + _configuration["CompanyType"], Convert.ToInt32(_configuration["Redis:Database:db_common"]));
+                    return new JsonResult(new { isSuccess = true, message = "Cập nhật thành công" });
+                }
+                return new JsonResult(new { isSuccess = false, message = "Cập nhật thất bại" });
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateUserRole - UserController: " + ex);
+                return new JsonResult(new { isSuccess = false, message = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> DeleteUserRole(int userId, int[] arrRole)
+        {
+            try
+            {
+                var rs = await _UserRepository.DeleteUserRole(userId, arrRole);
+                if (rs > 0)
+                {
+                    _redisConn.clear(CacheName.USER_ROLE + userId + "_" + _configuration["CompanyType"], Convert.ToInt32(_configuration["Redis:Database:db_common"]));
+                    return new JsonResult(new { isSuccess = true, message = "Cập nhật thành công" });
+                }
+                return new JsonResult(new { isSuccess = false, message = "Cập nhật thất bại" });
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("DeleteUserRole - UserController: " + ex);
+                return new JsonResult(new { isSuccess = false, message = ex.Message });
+            }
+        }
         
     }
 }

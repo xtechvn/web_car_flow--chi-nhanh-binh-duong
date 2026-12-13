@@ -2,7 +2,7 @@ $(document).ready(function () {
     _registration_recovery.init();
 });
 
-// Xe có trong MongoDB nhưng chưa vào SQL: icon nhấp nháy + lightbox đẩy lại
+// Xe đăng ký online chưa vào danh sách CMS: icon nhấp nháy + lightbox đồng bộ
 var _registration_recovery = {
     pollInterval: 30000,
     timer: null,
@@ -30,7 +30,7 @@ var _registration_recovery = {
         var icon = $('#reg-recovery-icon');
         if (count > 0) {
             icon.find('.reg-recovery-icon__count').text(count);
-            icon.attr('title', count + ' xe đăng ký chưa vào danh sách - bấm để đẩy lại');
+            icon.attr('title', count + ' xe đăng ký chưa vào danh sách — bấm để đồng bộ');
             icon.show();
         } else {
             icon.hide();
@@ -59,17 +59,18 @@ var _registration_recovery = {
     Push: function () {
         var ids = $('.reg-recovery-check:checked').map(function () { return $(this).val(); }).get();
         if (ids.length === 0) {
-            _msgalert.error('Vui lòng chọn ít nhất một xe để đẩy.');
+            _msgalert.error('Vui lòng chọn ít nhất một xe để đồng bộ.');
             return;
         }
 
         var button = $('#reg-recovery-push');
-        button.prop('disabled', true).text('Đang đẩy...');
+        button.prop('disabled', true).text('Đang đồng bộ…');
         $.ajax({
             url: '/RegistrationRecovery/Push',
             type: 'post',
             traditional: true,
             data: { ids: ids },
+            timeout: 45000,
             success: function (result) {
                 if (result.status === 0) {
                     _msgalert.success(result.msg);
@@ -85,17 +86,28 @@ var _registration_recovery = {
                 }
 
                 // Chờ SignalR chèn dòng mới xong rồi tải lại để danh sách đúng thứ tự, không lặp dòng
-                if (result.pushed > 0 && typeof _cartofactory !== 'undefined') {
+                if (result.pushed > 0) {
                     setTimeout(function () {
-                        _cartofactory.ListCartoFactory();
+                        if (typeof _cartofactory !== 'undefined' && typeof _cartofactory.ListCartoFactory === 'function') {
+                            _cartofactory.ListCartoFactory();
+                        }
+                        // Sau cut-off xe vào màn đăng ký online
+                        if (typeof _registeredvehicle !== 'undefined' && typeof _registeredvehicle.loaddata === 'function') {
+                            _registeredvehicle.loaddata();
+                        }
                     }, 1500);
                 }
             },
-            error: function () {
-                _msgalert.error('Lỗi kết nối, vui lòng thử lại.');
+            error: function (xhr, status) {
+                if (status === 'timeout') {
+                    _msgalert.error('Đồng bộ quá lâu — kiểm tra lại danh sách hoặc thử lại.');
+                } else {
+                    _msgalert.error('Lỗi kết nối, vui lòng thử lại.');
+                }
             },
             complete: function () {
-                button.prop('disabled', false).text('Đẩy vào hệ thống');
+                var $btn = $('#reg-recovery-push');
+                if ($btn.length) $btn.prop('disabled', false).text('Đồng bộ vào danh sách');
             }
         });
     }

@@ -5,8 +5,7 @@
 -- Script chạy lại nhiều lần được: bảng/kiểu chỉ tạo khi chưa có, function/SP được tạo lại.
 --
 -- Quy tắc ngày nghiệp vụ (LoadingDate):
---   Cut-off lấy từ dbo.AllCode (Type = 'TIME_RESET', giờ:phút ở cột UpdateTime), mặc định 17:55.
---   Thời điểm <= cut-off thuộc ngày hiện tại, sau cut-off thuộc ngày hôm sau.
+--   Ngày dương lịch. Reset lúc 00:00. Sau cutoff ca (TIME_RESET) tối nay vẫn là file ban ngày, đè được.
 -- Version: mỗi lần import file trong cùng một LoadingDate là một version, bắt đầu từ 1.
 -- =============================================================================
 
@@ -22,6 +21,19 @@ BEGIN
         NetWeight     DECIMAL(18,3)  NOT NULL,
         LoadingDate   DATE           NOT NULL,
         [Version]     INT            NOT NULL,
+        FileLoadingDate           DATE            NULL,
+        ShipToParty               NVARCHAR(50)    NULL,
+        ShipToPartyName           NVARCHAR(200)   NULL,
+        Material                  NVARCHAR(50)    NULL,
+        ItemDescription           NVARCHAR(500)   NULL,
+        DeliveryQuantity          DECIMAL(18,3)   NULL,
+        Batch                     NVARCHAR(50)    NULL,
+        TotalWeight               DECIMAL(18,3)   NULL,
+        PurchasingDocument        NVARCHAR(50)    NULL,
+        FileCreatedBy             NVARCHAR(50)    NULL,
+        ShippingPoint             NVARCHAR(50)    NULL,
+        GoodsMovementSts          NVARCHAR(20)    NULL,
+        ActualGoodsMovementDate   DATE            NULL,
         UserCreateID  INT            NULL,
         UserUpdateID  INT            NULL,
         CreateDate    DATETIME       NOT NULL CONSTRAINT DF_ObdConfig_CreateDate DEFAULT (GETDATE()),
@@ -64,9 +76,22 @@ IF TYPE_ID(N'dbo.ObdConfigImportType') IS NULL
 BEGIN
     CREATE TYPE dbo.ObdConfigImportType AS TABLE
     (
-        RowNumber  INT            NOT NULL,
-        Delivery   BIGINT         NOT NULL,
-        NetWeight  DECIMAL(18,3)  NOT NULL
+        RowNumber                 INT            NOT NULL,
+        Delivery                  BIGINT         NOT NULL,
+        NetWeight                 DECIMAL(18,3)  NOT NULL,
+        FileLoadingDate           DATE           NULL,
+        ShipToParty               NVARCHAR(50)   NULL,
+        ShipToPartyName           NVARCHAR(200)  NULL,
+        Material                  NVARCHAR(50)   NULL,
+        ItemDescription           NVARCHAR(500)  NULL,
+        DeliveryQuantity          DECIMAL(18,3)  NULL,
+        Batch                     NVARCHAR(50)   NULL,
+        TotalWeight               DECIMAL(18,3)  NULL,
+        PurchasingDocument        NVARCHAR(50)   NULL,
+        FileCreatedBy             NVARCHAR(50)   NULL,
+        ShippingPoint             NVARCHAR(50)   NULL,
+        GoodsMovementSts          NVARCHAR(20)   NULL,
+        ActualGoodsMovementDate   DATE           NULL
     );
 END
 GO
@@ -81,19 +106,8 @@ CREATE FUNCTION dbo.fn_GetObdBusinessDate (@Now DATETIME)
 RETURNS DATE
 AS
 BEGIN
-    DECLARE @Cutoff TIME(0);
-
-    SELECT TOP 1 @Cutoff = CAST(CONVERT(VARCHAR(5), UpdateTime, 108) AS TIME(0))
-    FROM dbo.AllCode
-    WHERE [Type] = 'TIME_RESET' AND UpdateTime IS NOT NULL
-    ORDER BY OrderNo, Id;
-
-    IF @Cutoff IS NULL
-        SET @Cutoff = '17:55:00';
-
-    RETURN CASE WHEN CAST(@Now AS TIME) > @Cutoff
-                THEN DATEADD(DAY, 1, CAST(@Now AS DATE))
-                ELSE CAST(@Now AS DATE) END;
+    -- Reset 00:00. Không nhảy ngày khi qua TIME_RESET.
+    RETURN CAST(@Now AS DATE);
 END
 GO
 
@@ -150,8 +164,20 @@ BEGIN
         FROM dbo.ObdConfig
         WHERE LoadingDate = @LoadingDate;
 
-        INSERT INTO dbo.ObdConfig (Delivery, NetWeight, LoadingDate, [Version], UserCreateID, CreateDate)
-        SELECT Delivery, NetWeight, @LoadingDate, @Version, @UserId, @Now
+        INSERT INTO dbo.ObdConfig
+        (
+            Delivery, NetWeight, LoadingDate, [Version],
+            FileLoadingDate, ShipToParty, ShipToPartyName, Material, ItemDescription,
+            DeliveryQuantity, Batch, TotalWeight, PurchasingDocument, FileCreatedBy,
+            ShippingPoint, GoodsMovementSts, ActualGoodsMovementDate,
+            UserCreateID, CreateDate
+        )
+        SELECT
+            Delivery, NetWeight, @LoadingDate, @Version,
+            FileLoadingDate, ShipToParty, ShipToPartyName, Material, ItemDescription,
+            DeliveryQuantity, Batch, TotalWeight, PurchasingDocument, FileCreatedBy,
+            ShippingPoint, GoodsMovementSts, ActualGoodsMovementDate,
+            @UserId, @Now
         FROM @Rows
         ORDER BY RowNumber;
 
@@ -337,6 +363,19 @@ BEGIN
            o.NetWeight,
            o.LoadingDate,
            o.[Version],
+           o.FileLoadingDate,
+           o.ShipToParty,
+           o.ShipToPartyName,
+           o.Material,
+           o.ItemDescription,
+           o.DeliveryQuantity,
+           o.Batch,
+           o.TotalWeight,
+           o.PurchasingDocument,
+           o.FileCreatedBy,
+           o.ShippingPoint,
+           o.GoodsMovementSts,
+           o.ActualGoodsMovementDate,
            o.UserCreateID,
            o.UserUpdateID,
            o.CreateDate,
@@ -373,6 +412,19 @@ BEGIN
            o.NetWeight,
            o.LoadingDate,
            o.[Version],
+           o.FileLoadingDate,
+           o.ShipToParty,
+           o.ShipToPartyName,
+           o.Material,
+           o.ItemDescription,
+           o.DeliveryQuantity,
+           o.Batch,
+           o.TotalWeight,
+           o.PurchasingDocument,
+           o.FileCreatedBy,
+           o.ShippingPoint,
+           o.GoodsMovementSts,
+           o.ActualGoodsMovementDate,
            o.UserCreateID,
            o.UserUpdateID,
            o.CreateDate,

@@ -1,6 +1,7 @@
-@using Entities.ViewModels.ObdConfig
+﻿@using Entities.ViewModels.ObdConfig
 @using WEB.CMS.Controllers
 @using System.Globalization
+@using Utilities
 @model ObdConfigHistoryModel
 @{
     string FormatValue(string fieldName, string value)
@@ -21,7 +22,7 @@
 
     .obd-history__info {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: 8px 24px;
         padding: 12px 14px;
         margin-bottom: 14px;
@@ -130,23 +131,74 @@
                 <span>@detail.Delivery</span>
             </div>
             <div>
+                <label>Loading Date</label>
+                <span>@(string.IsNullOrEmpty(ObdSettingController.FormatDate(detail.FileLoadingDate)) ? "—" : ObdSettingController.FormatDate(detail.FileLoadingDate))</span>
+            </div>
+            <div>
+                <label>Ngày nghiệp vụ / Version</label>
+                <span>@detail.LoadingDate.ToString(CmsDateDisplay.DateFormat) / Version @detail.Version</span>
+            </div>
+            <div>
+                <label>Ship-to Party</label>
+                <span>@(detail.ShipToParty ?? "—")</span>
+            </div>
+            <div>
+                <label>Name ship-to party</label>
+                <span>@(detail.ShipToPartyName ?? "—")</span>
+            </div>
+            <div>
+                <label>Material</label>
+                <span>@(detail.Material ?? "—")</span>
+            </div>
+            <div>
+                <label>Item Description</label>
+                <span>@(detail.ItemDescription ?? "—")</span>
+            </div>
+            <div>
+                <label>Delivery Quantity</label>
+                <span>@(string.IsNullOrEmpty(ObdSettingController.FormatWeight(detail.DeliveryQuantity)) ? "—" : ObdSettingController.FormatWeight(detail.DeliveryQuantity))</span>
+            </div>
+            <div>
+                <label>Batch</label>
+                <span>@(detail.Batch ?? "—")</span>
+            </div>
+            <div>
+                <label>Total Weight</label>
+                <span>@(string.IsNullOrEmpty(ObdSettingController.FormatWeight(detail.TotalWeight)) ? "—" : ObdSettingController.FormatWeight(detail.TotalWeight))</span>
+            </div>
+            <div>
                 <label>Net Weight</label>
                 <span>@ObdSettingController.FormatWeight(detail.NetWeight) kg</span>
             </div>
             <div>
-                <label>Loading Date / Version</label>
-                <span>@detail.LoadingDate.ToString("dd/MM/yyyy") / Version @detail.Version</span>
+                <label>Purchasing Document</label>
+                <span>@(detail.PurchasingDocument ?? "—")</span>
             </div>
-            <div></div>
+            <div>
+                <label>Created By</label>
+                <span>@(detail.FileCreatedBy ?? "—")</span>
+            </div>
+            <div>
+                <label>Shipping Point</label>
+                <span>@(detail.ShippingPoint ?? "—")</span>
+            </div>
+            <div>
+                <label>Goods Movement Sts</label>
+                <span>@(detail.GoodsMovementSts ?? "—")</span>
+            </div>
+            <div>
+                <label>Act. Gds Mvmnt Date</label>
+                <span>@(string.IsNullOrEmpty(ObdSettingController.FormatDate(detail.ActualGoodsMovementDate)) ? "—" : ObdSettingController.FormatDate(detail.ActualGoodsMovementDate))</span>
+            </div>
             <div>
                 <label>Người tạo</label>
-                <span>@detail.UserCreateName</span> - @detail.CreateDate.ToString("HH:mm dd/MM/yyyy")
+                <span>@detail.UserCreateName</span> - @detail.CreateDate.ToString(CmsDateDisplay.DateTimeFormat)
             </div>
             <div>
                 <label>Người sửa cuối</label>
                 @if (detail.UpdateLast.HasValue)
                 {
-                    <span>@detail.UserUpdateName</span><span style="font-weight: 400;"> - @detail.UpdateLast.Value.ToString("HH:mm dd/MM/yyyy")</span>
+                    <span>@detail.UserUpdateName</span><span style="font-weight: 400;"> - @detail.UpdateLast.Value.ToString(CmsDateDisplay.DateTimeFormat)</span>
                 }
                 else
                 {

@@ -1,41 +1,186 @@
 ﻿@{
     Layout = null;
-    var stt = 1;
+    var pageIndex = ViewBag.PageIndex != null ? (int)ViewBag.PageIndex : 1;
+    var pageSize = ViewBag.PageSize != null ? (int)ViewBag.PageSize : 20;
+    var totalRow = ViewBag.TotalRow != null ? (int)ViewBag.TotalRow : 0;
+    var totalPage = totalRow == 0 ? 1 : (int)Math.Ceiling(totalRow / (double)pageSize);
+    var fromRow = totalRow == 0 ? 0 : (pageIndex - 1) * pageSize + 1;
+    var toRow = Math.Min(pageIndex * pageSize, totalRow);
+    var stt = fromRow;
+    var startPage = Math.Max(1, pageIndex - 2);
+    var endPage = Math.Min(totalPage, startPage + 4);
+    startPage = Math.Max(1, endPage - 4);
 }
-@using Entities.Models
 @using Entities.ViewModels
 @model List<InspectionModel>
 <style>
-    .badge {
-        display: inline-block;
-        padding: 5px 12px;
-        border-radius: 6px;
-        font-size: 14px;
-        font-weight: 600;
-        color: #fff;
+    .insp-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        background: #fff;
+        table-layout: auto;
+    }
+    .insp-table th, .insp-table td {
+        border: 1px solid #e5e7eb;
+        padding: 10px 8px;
+        vertical-align: middle;
+        text-align: center;
+        font-size: 13px;
+        color: #111827;
+    }
+    .insp-table thead th { font-weight: 700; line-height: 1.35; }
+    .insp-table .th-group { font-size: 13px; font-weight: 700; color: #1f2937; }
+    .insp-table .th-sub { font-weight: 600; font-size: 12px; color: #374151; }
+    .insp-table .th-formula {
+        display: block;
+        font-weight: 500;
+        font-size: 11px;
+        color: #6b7280;
+        margin-top: 4px;
+    }
+    .insp-letter {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        margin-left: 4px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        vertical-align: middle;
+        line-height: 1;
+    }
+    .insp-letter--e { background: #fdba74; color: #9a3412; }
+    .insp-letter--g { background: #fde047; color: #854d0e; }
+    .insp-letter--j { background: #86efac; color: #166534; }
+    .insp-letter--k { background: #fde047; color: #854d0e; }
+
+    /* Pastel groups — mockup Bug 38 */
+    .insp-g-plain { background: #f9fafb !important; }
+    .insp-g-truck { background: #ffedd5 !important; }
+    .insp-g-trailer { background: #dbeafe !important; }
+    .insp-g-calc { background: #d1fae5 !important; }
+    .insp-g-status { background: #f3f4f6 !important; }
+
+    .insp-td-truck { background: #fff7ed; }
+    .insp-td-trailer { background: #eff6ff; }
+    .insp-td-calc { background: #ecfdf5; }
+    .insp-td-plate {
+        font-weight: 700;
+        text-align: left !important;
+        padding-left: 12px !important;
+        white-space: nowrap;
     }
 
-    .badge-danger {
-        background-color: red; /* đỏ */
+    .insp-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 88px;
+        height: 28px;
+        padding: 0 14px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #fff;
     }
-    .badge-warning {
-        background-color: orange; /* vang */
+    .insp-badge--ok { background: #22c55e; }
+    .insp-badge--expired { background: #ef4444; }
+
+    .inspection-new-tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #dcfce7;
+        color: #166534;
+        font-size: 11px;
+        font-weight: 600;
+        vertical-align: middle;
     }
-    .badge-success {
-        background-color: #4BAC4D; /* xanh */
+
+    .insp-rules {
+        margin-top: 16px;
+        padding: 16px 18px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #f8fafc;
+        color: #344054;
+    }
+    .insp-rules__head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-weight: 700;
+        color: #101828;
+    }
+    .insp-rules__head svg { flex-shrink: 0; color: #16a34a; }
+    .insp-rules__grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px 20px;
+        font-size: 12.5px;
+        line-height: 1.55;
+    }
+    .insp-rules__grid strong { color: #111827; }
+    .insp-rules__grid code {
+        background: #eef2e6;
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 12px;
+    }
+    .insp-rules__status-ok { color: #16a34a; font-weight: 700; }
+    .insp-rules__status-bad { color: #dc2626; font-weight: 700; }
+    .insp-ico {
+        display: inline-flex;
+        width: 14px;
+        height: 14px;
+        margin-right: 4px;
+        vertical-align: -2px;
+    }
+    @@media (max-width: 1100px) {
+        .insp-rules__grid { grid-template-columns: 1fr 1fr; }
     }
 </style>
-<table class="data-table">
+<table class="data-table insp-table">
     <thead>
         <tr>
-            <th style="width: 20px;">STT</th>
-            <th>Biển số xe</th>
-            <th>Ngày đăng kiểm</th>
-            <th>Ngày hết hạn đăng kiểm</th>
-            <th>Trọng lượng xe theo đăng kiểm</th>
-            <th>Trọng lượng xe tối đa</th>
-            <th>Trạng thái</th>
-            <th>Tác vụ</th>
+            <th class="insp-g-plain" rowspan="2">STT</th>
+            <th class="insp-g-plain" rowspan="2">Biển số xe</th>
+            <th class="insp-g-truck th-group" colspan="3">Thông tin xe tải / container</th>
+            <th class="insp-g-trailer th-group" colspan="4">Thông tin Rơ mooc (nếu có)</th>
+            <th class="insp-g-calc th-group" colspan="2">Kết quả tính toán (tự động)</th>
+            <th class="insp-g-status th-group" rowspan="2">Trạng thái<br /><span class="th-sub">(D so với hôm nay)</span></th>
+            <th class="insp-g-plain" rowspan="2">Tác vụ</th>
+        </tr>
+        <tr>
+            <th class="insp-g-truck th-sub">Số khung<br />(chỉ lấy 6 ký tự cuối)</th>
+            <th class="insp-g-truck th-sub">Ngày hết hạn<br />đăng kiểm</th>
+            <th class="insp-g-truck th-sub">
+                KLCC - xe tải /<br />KL kéo theo - xe cont
+                <span class="insp-letter insp-letter--e">(E)</span>
+            </th>
+            <th class="insp-g-trailer th-sub">Biển số Rơ mooc</th>
+            <th class="insp-g-trailer th-sub">
+                KL bản thân<br />Rơ mooc
+                <span class="insp-letter insp-letter--g">(G)</span>
+            </th>
+            <th class="insp-g-trailer th-sub">Số khung<br />(chỉ lấy 6 ký tự cuối)</th>
+            <th class="insp-g-trailer th-sub">Ngày hết hạn<br />đăng kiểm</th>
+            <th class="insp-g-calc th-sub">
+                Khối lượng chuyên chở
+                <span class="insp-letter insp-letter--j">(J)</span>
+                <span class="th-formula">= E − G (nếu G ≠ 0) hoặc = E (nếu G = 0)</span>
+            </th>
+            <th class="insp-g-calc th-sub">
+                Khối lượng tối đa cho phép
+                <span class="insp-letter insp-letter--k">(K)</span>
+                <span class="th-formula">= J × 1,097</span>
+            </th>
         </tr>
     </thead>
     <tbody>
@@ -43,45 +188,54 @@
         {
             foreach (var item in Model)
             {
-                <tr>
+                var eVal = item.KlccWeight ?? item.VehicleWeight;
+                var gVal = item.TrailerWeight;
+                var showG = gVal.HasValue && gVal.Value != 0m;
+                <tr class="@(item.IsNew ? "inspection-row--new" : "")" data-plate="@item.VehicleNumber">
                     <td>@stt</td>
-                    <td>@item.VehicleNumber</td>
-                    <td>@item.InspectionDate?.ToString("dd/MM/yyyy")</td>
-                    <td>@item.ExpirationDate?.ToString("dd/MM/yyyy")</td>
-                    <td>@(((decimal)item.VehicleWeight).ToString("N0"))</td>
-                    <td>@(((decimal)item.VehicleWeightMax).ToString("N0"))</td>
+                    <td class="insp-td-plate">
+                        @item.VehicleNumber
+                        @if (item.IsNew)
+                        {
+                            <span class="inspection-new-tag">Mới</span>
+                        }
+                    </td>
+                    <td class="insp-td-truck">@(item.ChassisNumber ?? "")</td>
+                    <td class="insp-td-truck">@(item.ExpirationDate.HasValue ? item.ExpirationDate.Value.ToString(CmsDateDisplay.DateFormat) : "")</td>
+                    <td class="insp-td-truck">@(eVal.HasValue ? eVal.Value.ToString("N0") : "")</td>
+                    <td class="insp-td-trailer">@(item.TrailerNumber ?? "")</td>
+                    <td class="insp-td-trailer">@(showG ? gVal.Value.ToString("N0") : "")</td>
+                    <td class="insp-td-trailer">@(item.TrailerChassisNumber ?? "")</td>
+                    <td class="insp-td-trailer">@(item.TrailerExpirationDate.HasValue ? item.TrailerExpirationDate.Value.ToString(CmsDateDisplay.DateFormat) : "")</td>
+                    <td class="insp-td-calc">@(item.VehicleWeight.HasValue ? item.VehicleWeight.Value.ToString("N0") : "")</td>
+                    <td class="insp-td-calc">@(item.VehicleWeightMax.HasValue ? item.VehicleWeightMax.Value.ToString("N0") : "")</td>
                     <td>
-                    @{
-                        switch(item.TrangThai)
+                        @{
+                            var expired = !item.ExpirationDate.HasValue
+                                || item.ExpirationDate.Value.Date < DateTime.Today;
+                            if (expired)
                             {
-                                case "Còn hạn":
-                                    <span class="badge badge-success">Còn hạn</span>
-                                    break;
-                                case "Sắp hết hạn":
-                                    @:<span class="badge badge-warning">Sắp hết hạn</span>
-                                    break;
-                                case "Hết hạn":
-                                    @:<span class="badge badge-danger">Hết hạn</span>
-                                    break;
-                            
+                                <span class="insp-badge insp-badge--expired">Hết hạn</span>
                             }
-                    }
+                            else
+                            {
+                                <span class="insp-badge insp-badge--ok">Còn hạn</span>
+                            }
+                        }
                     </td>
                     <td>
                         <a class="cursor-pointer" onclick="_inspection.ShowAddOrUpdate(@item.Id)" title="Chỉnh sửa">
                             <i class="icon-edit"></i>
                         </a>
-                       
                     </td>
                 </tr>
                 stt++;
             }
-         
         }
         else
         {
             <tr>
-                <td colspan="4" class="text-center">
+                <td colspan="13" class="text-center">
                     <div class="search-null center mt40 mb40">
                         <div class="mb24">
                             <img src="/images/graphics/icon-search.png" alt="">
@@ -94,5 +248,60 @@
         }
     </tbody>
 </table>
-
-
+<div class="inspection-foot">
+    <div>Hiển thị @fromRow - @toRow / @totalRow.ToString("N0") bản ghi</div>
+    <div class="inspection-pagination">
+        <a href="javascript:;" class="inspection-page-link @(pageIndex <= 1 ? "disabled" : "")" data-page="@(pageIndex - 1)" title="Trang trước">&lt;</a>
+        @for (var pageNumber = startPage; pageNumber <= endPage; pageNumber++)
+        {
+            <a href="javascript:;" class="inspection-page-link @(pageNumber == pageIndex ? "active" : "")" data-page="@pageNumber">@pageNumber</a>
+        }
+        <a href="javascript:;" class="inspection-page-link @(pageIndex >= totalPage ? "disabled" : "")" data-page="@(pageIndex + 1)" title="Trang sau">&gt;</a>
+    </div>
+    <select id="inspection_page_size">
+        @foreach (var size in new[] { 20, 50, 100 })
+        {
+            if (size == pageSize)
+            {
+                <option value="@size" selected>@size / trang</option>
+            }
+            else
+            {
+                <option value="@size">@size / trang</option>
+            }
+        }
+    </select>
+</div>
+<div class="insp-rules">
+    <div class="insp-rules__head">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span>Quy tắc tính (tự động)</span>
+    </div>
+    <div class="insp-rules__grid">
+        <div>
+            <strong>J</strong> — Khối lượng chuyên chở<br />
+            <code>J = E − G</code> nếu <code>G ≠ 0</code>; ngược lại <code>J = E</code>
+        </div>
+        <div>
+            <strong>K</strong> — Khối lượng tối đa cho phép<br />
+            <code>K = J × 1,097</code>
+        </div>
+        <div>
+            <strong>Trạng thái</strong><br />
+            <span class="insp-rules__status-ok">
+                <svg class="insp-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 8.2l2.2 2.2 4.8-4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Còn hạn
+            </span>: D ≥ hôm nay<br />
+            <span class="insp-rules__status-bad">
+                <svg class="insp-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Hết hạn
+            </span>: D &lt; hôm nay
+        </div>
+        <div>
+            <strong>Ghi chú</strong><br />
+            E = KLCC xe tải / KL kéo theo cont<br />
+            G = KL bản thân rơ mooc · Đơn vị: Kg
+        </div>
+    </div>
+</div>

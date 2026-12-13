@@ -31,18 +31,6 @@ namespace XTECH_FRONTEND.Repositories
                 result.Errors.Add("Biển số xe không đúng định dạng (VD: 30A-12345)");
             }
 
-            // Validate phone number (Vietnamese format: 10-11 digits)
-            if (string.IsNullOrWhiteSpace(request.PhoneNumber))
-            {
-                result.IsValid = false;
-                result.Errors.Add("Số điện thoại không được để trống");
-            }
-            else if (!IsValidPhoneNumber(request.PhoneNumber))
-            {
-                result.IsValid = false;
-                result.Errors.Add("Số điện thoại không đúng định dạng (10-11 số)");
-            }
-
             return result;
         }
 

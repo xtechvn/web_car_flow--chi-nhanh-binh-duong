@@ -12,6 +12,7 @@ using Utilities;
 using Utilities.Contants;
 using WEB.CMS.Customize;
 using WEB.CMS.Models;
+using WEB.CMS.Services;
 
 namespace WEB.CMS.Controllers
 {
@@ -20,13 +21,15 @@ namespace WEB.CMS.Controllers
         private readonly IUserRepository _UserRepository;
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _WebHostEnvironment;
+        private readonly RedisConn _redisConn;
 
         public AccountController(IUserRepository userRepository,  IConfiguration configuration, IWebHostEnvironment hostEnvironment)
         {
             _UserRepository = userRepository;
             _configuration = configuration;
             _WebHostEnvironment = hostEnvironment;
-
+            _redisConn = new RedisConn(configuration);
+            _redisConn.Connect();
         }
         /// <summary>
         /// Function Đăng xuất
@@ -225,9 +228,14 @@ namespace WEB.CMS.Controllers
                     user_role_cache.Permission = Enumerable.Empty<PermissionData>();
                 }
                 user_role_cache.UserUnderList = _UserRepository.GetListUserByUserId(model.Entity.Id);
-                
-                //string token = data_encode;
-                
+                try
+                {
+                    var data_encode = JsonConvert.SerializeObject(user_role_cache);
+                    string token = CommonHelper.Encode(data_encode, _configuration["DataBaseConfig:key_api:api_manual"]);
+                    _redisConn.Set(CacheName.USER_ROLE + model.Entity.Id + "_" + _configuration["CompanyType"], token, Convert.ToInt32(_configuration["Redis:Database:db_common"]));
+                }
+                catch { }
+
                 //-- Login:
                 var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
                 var authProperties = new AuthenticationProperties

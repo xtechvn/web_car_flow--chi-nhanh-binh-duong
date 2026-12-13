@@ -9,7 +9,7 @@ namespace XTECH_FRONTEND.Services.Registration
     /// </summary>
     public class ResilientQueueNumberAllocator : IQueueNumberAllocator
     {
-        private static readonly TimeSpan FloorCacheTtl = TimeSpan.FromSeconds(3);
+        private static readonly TimeSpan FloorCacheTtl = TimeSpan.FromMinutes(2);
 
         private readonly RedisQueueNumberAllocator _redisAllocator;
         private readonly MongoQueueNumberStore _mongoStore;
@@ -33,11 +33,8 @@ namespace XTECH_FRONTEND.Services.Registration
             RegistrationWindow window,
             string clientIp)
         {
-            // Khóa biển từ đợt fallback Mongo (Redis vừa sống lại vẫn tôn trọng)
-            var mongoLock = await _mongoStore.TryGetActiveLockAsync(plateNumber, window.BusinessDate);
-            if (mongoLock != null) return mongoLock;
-
-            var floor = await GetFloorCachedAsync(window);
+            // Redis sống: không đợi Mongo (lock/floor) — tránh treo 5–15s mỗi request.
+            var floor = GetFloorFromCacheOrZero(window);
 
             try
             {
@@ -49,12 +46,11 @@ namespace XTECH_FRONTEND.Services.Registration
                 var result = await _redisAllocator.AllocateAsync(
                     plateNumber, window.BusinessDate, clientIp, floor);
 
-                // Redis đã cấp số mới → cập nhật cache floor để lần sau sync đúng
                 if (result.Status == AllocationStatus.Allocated)
                 {
                     _cache.Set(FloorCacheKey(window), result.QueueNumber, FloorCacheTtl);
-                    // Best-effort: đẩy counter Mongo theo Redis để fallback sau này không thấp hơn
                     _ = Task.Run(() => SyncMongoCounterFireAndForget(window, result.QueueNumber));
+                    _ = Task.Run(() => RefreshFloorInBackground(window));
                 }
 
                 return result;
@@ -66,33 +62,44 @@ namespace XTECH_FRONTEND.Services.Registration
                 _ = Task.Run(() => LogHelper.InsertLogTelegram(
                     $"ResilientQueueNumberAllocator - Redis lỗi, fallback Mongo: {ex.Message}"));
 
-                var fallback = await _mongoStore.AllocateAsync(plateNumber, window);
-                if (fallback.Status == AllocationStatus.Allocated)
+                try
                 {
-                    _cache.Set(FloorCacheKey(window), fallback.QueueNumber, FloorCacheTtl);
+                    var mongoLock = await _mongoStore.TryGetActiveLockAsync(plateNumber, window.BusinessDate);
+                    if (mongoLock != null) return mongoLock;
+
+                    var fallback = await _mongoStore.AllocateAsync(plateNumber, window);
+                    if (fallback.Status == AllocationStatus.Allocated)
+                    {
+                        _cache.Set(FloorCacheKey(window), fallback.QueueNumber, FloorCacheTtl);
+                    }
+                    return fallback;
                 }
-                return fallback;
+                catch (Exception mongoEx)
+                {
+                    _logger.LogError(mongoEx, "Redis và Mongo đều lỗi khi cấp số (biển {Plate})", plateNumber);
+                    _ = Task.Run(() => LogHelper.InsertLogTelegram(
+                        $"ResilientQueueNumberAllocator - Redis+Mongo lỗi: {mongoEx.Message}"));
+                    throw;
+                }
             }
         }
 
-        private async Task<int> GetFloorCachedAsync(RegistrationWindow window)
+        private int GetFloorFromCacheOrZero(RegistrationWindow window)
         {
             var key = FloorCacheKey(window);
-            if (_cache.TryGetValue(key, out int cached))
-            {
-                return cached;
-            }
+            return _cache.TryGetValue(key, out int cached) ? cached : 0;
+        }
 
+        private async Task RefreshFloorInBackground(RegistrationWindow window)
+        {
             try
             {
                 var floor = await _mongoStore.GetFloorAsync(window);
-                _cache.Set(key, floor, FloorCacheTtl);
-                return floor;
+                _cache.Set(FloorCacheKey(window), floor, FloorCacheTtl);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Không lấy được floor Mongo, dùng 0");
-                return 0;
+                _logger.LogDebug(ex, "Refresh floor Mongo nền thất bại (bỏ qua)");
             }
         }
 

@@ -1,64 +1,181 @@
-<main class="main-section">
-
-
-    <div class="table-head">
-        <a href="/" class="btn-back">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="#344054" stroke-width="2" stroke-linecap="round"
-                      stroke-linejoin="round" />
-            </svg>
-        </a>
-        <h2 class="table-title">Thông báo</h2>
-
-    </div>
-    <div class="table-head">
-        <button class="open-audio" style="width:40px !important">
-            <span class="icon "><img src="/images/graphics/SpeakerHigh.png" height="25" alt=""></span>
-            <audio id="myAudio_an_toan" controls style="display:none!important;">
-                <source src="~/audio/an_toan.mp3" type="audio/mpeg" />
-            </audio>
-    </button>
-    </div>
-    
-    <div class="table-wrapper simple-scrollbar ss-container" style="height: 310px;">
-        <div class="ss-wrapper">
-            <div class="ss-content">
-                <div>1. Xe đến nhận hàng phải đảm bảo sàng xe sạch sẽ và lót bạt sàng  </div>
-                <div>2. Không xả rác, hốt rác bỏ vào các thùng rác bên trong bãi xe  </div>
-                <div>3. Chú ý các điểm mù khuất tầm nhìn xung quanh, không di chuyển trước các đầu xe, đi bộ 2 bên lối đi an toàn dọc phía sau các xe  </div>
-                <div>4. Không sử dụng điện thoại khi đang lái xe và đang đi bộ bên trong bãi đậu xe, dễ gây mất tập trung, tai nạn  </div>
-                <div>5. Không làm việc trên cao trên 1.2m, không leo cao kéo bạt.  </div>
-                <div>6. Tuân thủ các nguyên tắc hướng dẫn an toàn tài xế tại nhà máy  </div>
-                <div>7. Hỏi bảo vệ, đại diện Cargill để được hỗ trợ, hướng dẫn  </div>                   
+@{
+    ViewData["Title"] = "Thông báo an toàn";
+}
+<main class="main-section cms-page safety-notice-page">
+    <div class="cms-section safety-notice">
+        <div class="cms-head safety-notice__head">
+            <div class="cms-head__title">
+                <a href="/" class="btn-back" title="Quay lại">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="#344054" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </a>
+                <div class="safety-notice__title-wrap">
+                    <img src="~/images/icons/icon-safety-notice.svg" alt="" class="safety-notice__title-icon" asp-append-version="true" />
+                    <h2>Thông báo an toàn</h2>
                 </div>
             </div>
+            <div class="cms-head__actions">
+                <button type="button" class="safety-notice__audio open-audio" title="Nghe thông báo">
+                    <img src="~/images/graphics/SpeakerHigh.png" height="22" alt="Phát audio" />
+                    <span>Nghe hướng dẫn</span>
+                </button>
+                <audio id="myAudio_an_toan" controls style="display:none!important;">
+                    <source src="~/audio/an_toan.mp3" type="audio/mpeg" />
+                </audio>
+            </div>
         </div>
-  
-    </div>
 
-   
+        <ol class="safety-notice__list">
+            <li>
+                <span class="safety-notice__num">1</span>
+                <p>Xe đến nhận hàng phải đảm bảo sàng xe sạch sẽ và lót bạt sàng.</p>
+            </li>
+            <li>
+                <span class="safety-notice__num">2</span>
+                <p>Không xả rác, hốt rác bỏ vào các thùng rác bên trong bãi xe.</p>
+            </li>
+            <li>
+                <span class="safety-notice__num">3</span>
+                <p>Chú ý các điểm mù khuất tầm nhìn xung quanh, không di chuyển trước các đầu xe, đi bộ 2 bên lối đi an toàn dọc phía sau các xe.</p>
+            </li>
+            <li>
+                <span class="safety-notice__num">4</span>
+                <p>Không sử dụng điện thoại khi đang lái xe và đang đi bộ bên trong bãi đậu xe, dễ gây mất tập trung, tai nạn.</p>
+            </li>
+            <li>
+                <span class="safety-notice__num">5</span>
+                <p>Không làm việc trên cao trên 1.2m, không leo cao kéo bạt.</p>
+            </li>
+            <li>
+                <span class="safety-notice__num">6</span>
+                <p>Tuân thủ các nguyên tắc hướng dẫn an toàn tài xế tại nhà máy.</p>
+            </li>
+            <li>
+                <span class="safety-notice__num">7</span>
+                <p>Hỏi bảo vệ, đại diện Cargill để được hỗ trợ, hướng dẫn.</p>
+            </li>
+        </ol>
+    </div>
 </main>
+
+<style>
+    .safety-notice-page .safety-notice {
+        max-width: 920px;
+        margin: 0 auto;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent;
+        padding: 8px 4px 32px;
+    }
+
+    .safety-notice__head {
+        margin-bottom: 20px;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .safety-notice__title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .safety-notice__title-icon {
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
+    }
+
+    .safety-notice__audio {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        border: none;
+        border-radius: 10px;
+        background: #e8f3e6;
+        color: #1f5c18;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background .15s ease, opacity .15s ease;
+    }
+
+    .safety-notice__audio:hover {
+        background: #d7ebd3;
+    }
+
+    .safety-notice__audio:disabled {
+        cursor: not-allowed;
+    }
+
+    .safety-notice__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        border: none;
+    }
+
+    .safety-notice__list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 14px 16px;
+        border: none;
+        border-radius: 12px;
+        background: #f7faf5;
+    }
+
+    .safety-notice__num {
+        flex-shrink: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #3a8245;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        margin-top: 1px;
+    }
+
+    .safety-notice__list p {
+        margin: 0;
+        color: #1f2937;
+        font-size: 15px;
+        line-height: 1.55;
+    }
+
+    @@media (max-width: 640px) {
+        .safety-notice__list li {
+            padding: 12px;
+        }
+
+        .safety-notice__list p {
+            font-size: 14px;
+        }
+    }
+</style>
 
 @section scripts {
     <script>
-        $(document).on('click', '.open-audio', function (e) {
+        $(document).on('click', '.open-audio', function () {
             var audioPlayer = document.getElementById('myAudio_an_toan');
+            if (!audioPlayer) return;
 
-            if (audioPlayer) {
-                // Vô hiệu hóa nút để tránh click nhiều lần
-                $('.open-audio').prop('disabled', true);
-                $('.open-audio').css('opacity', '0.5');
-
-                // Phát âm thanh
-                audioPlayer.play();
-
-                // Bật lại nút khi phát xong
-                audioPlayer.onended = function () {
-                    $('.open-audio').prop('disabled', false);
-                    $('.open-audio').css('opacity', '1');
-                    console.log('✅ Đọc xong audio an toàn, nút đã bật lại.');
-                };
-            }
+            $('.open-audio').prop('disabled', true).css('opacity', '0.55');
+            audioPlayer.play();
+            audioPlayer.onended = function () {
+                $('.open-audio').prop('disabled', false).css('opacity', '1');
+            };
         });
     </script>
 }

@@ -10,5 +10,6 @@ namespace Entities.ViewModels
     public class InspectionModel: Inspection
     {
         public string TrangThai { get; set; }
+        public bool IsNew { get; set; }
     }
 }

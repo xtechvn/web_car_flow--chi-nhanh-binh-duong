@@ -5,8 +5,8 @@ namespace XTECH_FRONTEND.Utilities
 {
     public static class LogHelper
     {
-        public static string botToken = "8199447284:AAHMs8h2hJrG0XU75SrmWJP0Dkpie77uNYE";
-        public static string group_Id = "-4715213980";
+        public static string botToken = "8478493962:AAHUpG0zuHHyPqlNETG1-sv0HVcECwiR7hg";
+        public static string group_Id = "-5519722636";
         public static string enviromment = "DEV-CAR";
         public static string CompanyType = " ";
         public static int CompanyTypeInt = 0;

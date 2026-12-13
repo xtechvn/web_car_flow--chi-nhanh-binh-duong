@@ -187,7 +187,7 @@ message **persistent**, `ContentType = application/json`, `MessageId` = `Message
 {
   "MessageId": "8f2c4a9e-...",
   "Site": "BINH_DUONG",
-  "LocationType": 3,
+  "LocationType": 4,
   "BusinessDate": "2026-10-04",
   "QueueNumber": 17,
   "RegistrationTime": "2026-10-04T10:15:30.123+07:00",
@@ -256,7 +256,7 @@ Mã phản hồi của `registerV2`: `200` thành công; `400` thiếu dữ li�
 | Key | Mặc định | Ý nghĩa |
 |---|---|---|
 | `Site` | `BINH_DUONG` | Tiền tố key Redis, ghi vào message |
-| `LocationType` | `3` | Ghi vào message cho consumer |
+| `LocationType` | `4` | Bình Dương (n8n: 3 = Bình Định, 4 = Bình Dương) |
 | `LockMinutes` | `15` | Thời gian chặn đăng ký trùng biển số |
 | `CounterResetOffsetMinutes` | `5` | Số thứ tự về 1 trước giờ `TIME_RESET` bao nhiêu phút (quy tắc gốc) |
 | `DefaultResetTime` | `17:55` | Giờ reset khi không đọc được SQL |

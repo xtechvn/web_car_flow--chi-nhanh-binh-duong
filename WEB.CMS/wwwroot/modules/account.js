@@ -11,10 +11,21 @@
         $('#password').keyup(function (e) {
             $('#validate-password').html('')
             $('#validate-general').html('')
+            if (e.key === 'Enter') _login.Login();
+        });
+        $('.btn-login').off('click').on('click', function (e) {
+            e.preventDefault();
+            _login.Login();
+        });
+        $('#form-login').off('submit').on('submit', function (e) {
+            e.preventDefault();
+            _login.Login();
         });
     },
 
     Login: function () {
+        _login.LoginSucess = false;
+        _login.DotText = '';
         _login.LoopDisplayLoading()
         $('.btn-login').attr('disabled', true);
         var model = {
@@ -40,6 +51,7 @@
             url: "ConfirmLogin",
             type: "post",
             data: { model: model },
+            timeout: 60000,
             success: function (result) {
                 _login.LoginSucess = true
                 $('.btn-login').removeAttr('disabled');
@@ -47,11 +59,16 @@
                     window.location.href = result.direct;
                 }
                 else {
-                    $('#validate-general').html(result.msg);
+                    $('#validate-general').html(result.msg || 'Đăng nhập không thành công');
                     $('.img_loading_summit').remove()
 
                 }
 
+            },
+            error: function () {
+                _login.LoginSucess = true;
+                $('.btn-login').removeAttr('disabled');
+                $('#validate-general').html('Không kết nối được máy chủ / database. Vui lòng thử lại.');
             }
         });
     },

@@ -18,11 +18,12 @@ namespace Utilities
             }
         }
 
-        public static string DateToString(DateTime? date, string dateFormat = "dd/MM/yyyy")
+        public static string DateToString(DateTime? date, string dateFormat = null)
         {
             try
             {
-                return date == null ? "" : ((DateTime)date).ToString(dateFormat);
+                var fmt = string.IsNullOrWhiteSpace(dateFormat) ? CmsDateDisplay.DateFormat : dateFormat;
+                return date == null ? "" : ((DateTime)date).ToString(fmt);
             }
             catch (Exception ex)
             {

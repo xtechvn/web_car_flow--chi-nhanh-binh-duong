@@ -225,7 +225,7 @@
             <div class="form-row">
                 <label>Ngày sinh</label>
                 <input type="text" name="BirthDayPicker"
-                       value="@(Model.BirthDay == null ? "" : ((DateTime)Model.BirthDay).ToString("dd/MM/yyyy"))" />
+                       value="@(Model.BirthDay == null ? "" : ((DateTime)Model.BirthDay).ToString(CmsDateDisplay.DateFormat))" />
             </div>
 
             <div class="form-row">

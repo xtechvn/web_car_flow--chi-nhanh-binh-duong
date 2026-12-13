@@ -1,0 +1,8 @@
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Hopper / máng xuất -->
+  <path d="M8 6h24v6l-4 4v4H12v-4L8 12V6z" fill="#638C1C"/>
+  <path d="M12 20h16v3H12v-3z" fill="#638C1C"/>
+  <path d="M14 23h12l3 11H11l3-11z" fill="#4F6F16"/>
+  <path d="M11 34h18v2.5H11V34z" fill="#638C1C"/>
+  <path d="M16 10h8v2h-8v-2z" fill="#E8F0D8" opacity=".85"/>
+</svg>

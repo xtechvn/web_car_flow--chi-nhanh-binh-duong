@@ -10,6 +10,19 @@ namespace Entities.ViewModels.ObdConfig
         public decimal NetWeight { get; set; }
         public DateTime LoadingDate { get; set; }
         public int Version { get; set; }
+        public DateTime? FileLoadingDate { get; set; }
+        public string ShipToParty { get; set; }
+        public string ShipToPartyName { get; set; }
+        public string Material { get; set; }
+        public string ItemDescription { get; set; }
+        public decimal? DeliveryQuantity { get; set; }
+        public string Batch { get; set; }
+        public decimal? TotalWeight { get; set; }
+        public string PurchasingDocument { get; set; }
+        public string FileCreatedBy { get; set; }
+        public string ShippingPoint { get; set; }
+        public string GoodsMovementSts { get; set; }
+        public DateTime? ActualGoodsMovementDate { get; set; }
         public int? UserCreateID { get; set; }
         public int? UserUpdateID { get; set; }
         public DateTime CreateDate { get; set; }
@@ -42,6 +55,19 @@ namespace Entities.ViewModels.ObdConfig
         public int RowNumber { get; set; }
         public long Delivery { get; set; }
         public decimal NetWeight { get; set; }
+        public DateTime? FileLoadingDate { get; set; }
+        public string ShipToParty { get; set; }
+        public string ShipToPartyName { get; set; }
+        public string Material { get; set; }
+        public string ItemDescription { get; set; }
+        public decimal? DeliveryQuantity { get; set; }
+        public string Batch { get; set; }
+        public decimal? TotalWeight { get; set; }
+        public string PurchasingDocument { get; set; }
+        public string FileCreatedBy { get; set; }
+        public string ShippingPoint { get; set; }
+        public string GoodsMovementSts { get; set; }
+        public DateTime? ActualGoodsMovementDate { get; set; }
     }
 
     public class ObdConfigImportResult

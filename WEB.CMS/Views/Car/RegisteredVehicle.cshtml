@@ -1,9 +1,10 @@
 ﻿@{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Danh sách xe đăng ký";
 }
 <main class="main-section cms-page">
     <div class="cms-section">
-        <div class="cms-head">
+        <div class="cms-head cms-head--flow">
             <div class="cms-head__title">
                 <a href="/" class="btn-back">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -12,6 +13,7 @@
                 </a>
                 <h2>Danh sách xe đăng ký</h2>
             </div>
+            @await Component.InvokeAsync("FlowSteps")
             <div class="cms-head__actions">
                 <div class="cms-search">
                     <input type="text" id="input_chua_xu_ly" placeholder="Tìm kiếm">
@@ -25,5 +27,5 @@
     </div>
 </main>
 @section scripts {
-    <script src="~/modules/registeredvehicle.js?v=28" asp-append-version="true"></script>
+    <script src="~/modules/registeredvehicle.js?v=30" asp-append-version="true"></script>
 }

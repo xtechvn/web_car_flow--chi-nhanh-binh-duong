@@ -12,26 +12,26 @@
     <thead>
         <tr>
             <th>STT</th>
-            <th>Giờ đăng ký online</th>
-            <th>Tên KH (Trại, đại lý)</th>
-            <th>Tên lái xe</th>
-            <th>Số điện thoại</th>
-            <th>Biển số xe</th>
-            <th>Nhóm tài</th>
-            <th>Giờ xe có mặt</th>
-            <th>Giờ vào cân</th>
-            <th>Giờ cân xong đầu vào</th>
+            <th class="th-stack">Giờ đăng ký<br /><span class="th-sub">online</span></th>
+            <th class="th-stack">Tên KH<br /><span class="th-sub">(Trại, đại lý)</span></th>
+            <th class="th-stack">Tên<br /><span class="th-sub">lái xe</span></th>
+            <th class="th-stack">Số điện<br /><span class="th-sub">thoại</span></th>
+            <th class="th-stack">Biển số<br /><span class="th-sub">xe</span></th>
+            <th class="th-stack">Nhóm<br /><span class="th-sub">tài</span></th>
+            <th class="th-stack">Giờ xe<br /><span class="th-sub">có mặt</span></th>
+            <th class="th-stack">Giờ<br /><span class="th-sub">vào cân</span></th>
+            <th class="th-stack">Giờ cân xong<br /><span class="th-sub">đầu vào</span></th>
             <th>Máng</th>
-            <th>Giờ vào máng</th>
-            <th>Giờ ra máng</th>
-            <th>Giờ cân xong đầu ra</th>
-            <th>Thời gian xuất hàng(Phút)</th>
-            <th>Tình trạng</th>
-            <th>Tổng trọng lượng đã lấy(KG)</th>
+            <th class="th-stack">Giờ vào<br /><span class="th-sub">máng</span></th>
+            <th class="th-stack">Giờ ra<br /><span class="th-sub">máng</span></th>
+            <th class="th-stack">Giờ cân xong<br /><span class="th-sub">đầu ra</span></th>
+            <th class="th-stack">Thời gian<br /><span class="th-sub">xuất hàng (phút)</span></th>
+            <th class="th-stack">Tình<br /><span class="th-sub">trạng</span></th>
+            <th class="th-stack">Tổng TL<br /><span class="th-sub">đã lấy (kg)</span></th>
             <th>CSOS</th>
-            <th>Cân vào(KG)</th>
-            <th>Cân ra(KG)</th>
-            <th>NET WEIGHT(KG)</th>
+            <th class="th-stack">Cân vào<br /><span class="th-sub">(kg)</span></th>
+            <th class="th-stack">Cân ra<br /><span class="th-sub">(kg)</span></th>
+            <th class="th-stack">NET<br /><span class="th-sub">WEIGHT (kg)</span></th>
         </tr>
     </thead>
     <tbody>
@@ -42,19 +42,19 @@
             {
                 <tr>
                     <td>@item.RecordNumber</td>
-                    <td>@(item.RegisterDateOnline != null ? item.RegisterDateOnline.Value.ToString("HH:mm dd/MM/yyyy") : "")</td>
+                    <td>@(item.RegisterDateOnline != null ? item.RegisterDateOnline.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")</td>
                     <td>@item.CustomerName</td>
                     <td>@item.DriverName</td>
                     <td>@item.PhoneNumber</td>
                     <td>@item.VehicleNumber</td>
                     <td>@item.LoadTypeName</td>
-                    <td>@(item.VehicleArrivalDate != null ? item.VehicleArrivalDate.Value.ToString("HH:mm dd/MM/yyyy") : "")</td> @*bước 1*@
-                    <td>@(item.VehicleWeighingTimeComeIn != null ? item.VehicleWeighingTimeComeIn.Value.ToString("HH:mm dd/MM/yyyy") : "")</td>@*Bước 3*@
-                    <td>@(item.VehicleWeighingTimeComeOut != null ? item.VehicleWeighingTimeComeOut.Value.ToString("HH:mm dd/MM/yyyy") : "")</td>@*Bước 4*@
+                    <td>@(item.VehicleArrivalDate != null ? item.VehicleArrivalDate.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")</td> @*bước 1*@
+                    <td>@(item.VehicleWeighingTimeComeIn != null ? item.VehicleWeighingTimeComeIn.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")</td>@*Bước 3*@
+                    <td>@(item.VehicleWeighingTimeComeOut != null ? item.VehicleWeighingTimeComeOut.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")</td>@*Bước 4*@
                     <td>@item.TroughTypes</td>
-                    <td>@(item.VehicleTroughTimeComeIn != null ? item.VehicleTroughTimeComeIn.Value.ToString("HH:mm dd/MM/yyyy") : "")</td>@*bước 5 bốc hành*@
-                    <td>@(item.VehicleTroughTimeComeOut != null ? item.VehicleTroughTimeComeOut.Value.ToString("HH:mm dd/MM/yyyy") : "")</td>@*bước 5 hoàn thành*@
-                    <td>@(item.VehicleWeighingTimeComplete != null ? item.VehicleWeighingTimeComplete.Value.ToString("HH:mm dd/MM/yyyy") : "")</td>@*Bước 6*@
+                    <td>@(item.VehicleTroughTimeComeIn != null ? item.VehicleTroughTimeComeIn.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")</td>@*bước 5 bốc hành*@
+                    <td>@(item.VehicleTroughTimeComeOut != null ? item.VehicleTroughTimeComeOut.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")</td>@*bước 5 hoàn thành*@
+                    <td>@(item.VehicleWeighingTimeComplete != null ? item.VehicleWeighingTimeComplete.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")</td>@*Bước 6*@
                     <td>@(item.totalMinutes)</td>
                     <td>
                         @* Ưu tiên kiểm tra từ Bước 6 xuống Bước 1 *@

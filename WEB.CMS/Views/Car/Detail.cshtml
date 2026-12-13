@@ -21,25 +21,25 @@
                     <tr>
                         <td class="label">Giờ cân xong đầu vào</td>
                         <td class="value highlight">
-                            @(Model.VehicleWeighingTimeComeOut?.ToString("HH:mm dd/MM/yyyy"))
+                            @(Model.VehicleWeighingTimeComeOut?.ToString(CmsDateDisplay.DateTimeFormat))
                         </td>
                     </tr>
                     <tr>
                         <td class="label">Giờ gọi vào máng xuất</td>
                         <td class="value highlight">
-                            @(Model.TimeCallVehicleTroughTimeComeIn?.ToString("HH:mm dd/MM/yyyy"))
+                            @(Model.TimeCallVehicleTroughTimeComeIn?.ToString(CmsDateDisplay.DateTimeFormat))
                         </td>
                     </tr>
                     <tr>
                         <td class="label">Giờ vào máng</td>
                         <td class="value highlight">
-                            @(Model.VehicleTroughTimeComeIn?.ToString("HH:mm dd/MM/yyyy"))
+                            @(Model.VehicleTroughTimeComeIn?.ToString(CmsDateDisplay.DateTimeFormat))
                         </td>
                     </tr>
                     <tr>
                         <td class="label">Giờ hoàn thành</td>
                         <td class="value highlight">
-                            @(Model.VehicleTroughTimeComeOut?.ToString("HH:mm dd/MM/yyyy"))
+                            @(Model.VehicleTroughTimeComeOut?.ToString(CmsDateDisplay.DateTimeFormat))
                         </td>
                     </tr> 
                     <tr>

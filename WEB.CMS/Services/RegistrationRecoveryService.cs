@@ -31,6 +31,9 @@ namespace WEB.CMS.Services
     {
         public int Pushed { get; set; }
         public int Skipped { get; set; }
+        public int AudioQueuedOk { get; set; }
+        public int AudioQueueFailed { get; set; }
+        public int AudioReusedOrPresent { get; set; }
         public List<string> Failed { get; set; } = new();
         public int Remaining { get; set; }
     }
@@ -131,6 +134,15 @@ namespace WEB.CMS.Services
                     else
                     {
                         result.Pushed++;
+                        if (import.AudioQueued)
+                        {
+                            if (import.AudioQueueOk == true) result.AudioQueuedOk++;
+                            else result.AudioQueueFailed++;
+                        }
+                        else
+                        {
+                            result.AudioReusedOrPresent++;
+                        }
                     }
                 }
                 catch (Exception ex)

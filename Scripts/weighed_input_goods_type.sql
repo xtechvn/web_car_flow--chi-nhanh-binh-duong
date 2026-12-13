@@ -94,6 +94,8 @@ BEGIN
 		ac7.Description AS LoadingStatusName,
 		ac8.Description AS VehicleWeighedstatusName,
 		V.VehicleWeightIn,
+		V.ProcessingIsLoadingDate,
+		insp.InspectionId,
 		CAST(ISNULL(insp.VehicleWeightMax, 0) AS DECIMAL(18,2)) AS VehicleWeightMax
 	FROM VehicleInspection V
 	LEFT JOIN AllCode ac  ON V.LoadType = ac.CodeValue AND ac.Type = 'LOAD_TYPE'
@@ -106,7 +108,7 @@ BEGIN
 	LEFT JOIN AllCode ac8 ON V.VehicleWeighedstatus = ac8.CodeValue AND ac8.Type = 'VEHICLEWEIGHEDSTATUS'
 	LEFT JOIN AllCode ac9 ON V.GoodsType = ac9.CodeValue AND ac9.Type = 'GOODS_TYPE'
 	OUTER APPLY (
-		SELECT TOP 1 I.VehicleWeightMax
+		SELECT TOP 1 I.Id AS InspectionId, I.VehicleWeightMax
 		FROM Inspection I
 		WHERE REPLACE(REPLACE(UPPER(ISNULL(I.VehicleNumber,'')), '-', ''), ' ', '')
 		    = REPLACE(REPLACE(UPPER(ISNULL(V.VehicleNumber,'')), '-', ''), ' ', '')

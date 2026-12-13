@@ -45,6 +45,7 @@ namespace Utilities.Contants
         public static string SP_GetListRegisteredVehicle = "SP_GetListRegisteredVehicle";
         public static string SP_GetListVehicleInspectionTimeProductDelivery = "SP_GetListVehicleInspectionTimeProductDelivery";
 
+        public static string SP_AssignVehicleLoadingOrder = "SP_AssignVehicleLoadingOrder";
         public static string SP_GetListVehicleProcessingIsLoading = "SP_GetListVehicleProcessingIsLoading";
         public static string SP_GetListVehicleWeighedInput = "SP_GetListVehicleWeighedInput";
         public static string SP_GetListVehicleCarCallList = "SP_GetListVehicleCarCallList";
@@ -55,6 +56,7 @@ namespace Utilities.Contants
         public static string sp_InsertTroughWeight = "SP_GetListTroughWeightByVehicleInspectionId";
         public static string SP_InsertTroughWeight = "SP_InsertTroughWeight";
         public static string SP_UpdateTroughWeight = "SP_UpdateTroughWeight";
+        public static string SP_DeleteTroughWeightByVehicleAndType = "SP_DeleteTroughWeightByVehicleAndType";
         public static string SP_GetDetailTroughWeightById = "SP_GetDetailTroughWeightById";
 
         public static string SP_GetListInspection = "SP_GetListInspection";
@@ -85,6 +87,12 @@ namespace Utilities.Contants
         public static string SP_UpdateVehicleWeighInSku = "SP_UpdateVehicleWeighInSku";
         public static string SP_DeleteVehicleWeighInSku = "SP_DeleteVehicleWeighInSku";
         public static string SP_ClearVehicleWeighInSkuByVehicleId = "SP_ClearVehicleWeighInSkuByVehicleId";
+        public static string SP_GetVehicleMultiWeightByVehicleIds = "SP_GetVehicleMultiWeightByVehicleIds";
+        public static string SP_InsertVehicleMultiWeight = "SP_InsertVehicleMultiWeight";
+        public static string SP_UpdateVehicleMultiWeight = "SP_UpdateVehicleMultiWeight";
+        public static string SP_DeleteVehicleMultiWeight = "SP_DeleteVehicleMultiWeight";
+        public static string SP_UpdateVehicleDiffClassify = "SP_UpdateVehicleDiffClassify";
+        public static string SP_UpdateVehicleNetWeightRepeatTruck = "SP_UpdateVehicleNetWeightRepeatTruck";
 
     }
 }

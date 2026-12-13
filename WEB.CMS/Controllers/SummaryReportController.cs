@@ -52,7 +52,7 @@ namespace WEB.CMS.Controllers
                 var FromDate = SearchModel.FromDate != null && SearchModel.FromDate != "" ? DateUtil.StringToDate(SearchModel.FromDate) : null;
                 var ToDate = SearchModel.ToDate != null && SearchModel.ToDate != "" ? DateUtil.StringToDate(SearchModel.ToDate) : null;
 
-                var data = await _vehicleInspectionRepository.GetListVehicleInspectionSynthetic(FromDate, ToDate, SearchModel.LoadType);
+                var data = await _vehicleInspectionRepository.GetListVehicleInspectionSynthetic(FromDate, ToDate, SearchModel.LoadType, SearchModel.VehicleNumber);
                 var Total = await _vehicleInspectionRepository.CountTotalVehicleInspectionSynthetic(FromDate, ToDate);
                 ViewBag.TotalData = Total;
                 
@@ -69,7 +69,8 @@ namespace WEB.CMS.Controllers
             try
             {
                 var date_time = date!=null && date !=""? DateUtil.StringToDate(date):null;
-                var data = await _vehicleInspectionRepository.GetTotalWeightByTroughType(date_time);
+                var data = await _vehicleInspectionRepository.GetTotalWeightByTroughType(date_time)
+                    ?? new List<TotalWeightByHourModel>();
                 var datamodel = new TotalWeightByHourViewModel();
                
                 datamodel.TroughType = data.Select(x => x.TroughType).ToArray();
@@ -100,7 +101,8 @@ namespace WEB.CMS.Controllers
             {
                 var date_time = date!=null && date !=""? DateUtil.StringToDate(date):null;
             
-                var data = await _vehicleInspectionRepository.GetTotalWeightByWeightGroup(date_time);
+                var data = await _vehicleInspectionRepository.GetTotalWeightByWeightGroup(date_time)
+                    ?? new List<TotalWeightByHourModel>();
                 var datamodel=new TotalWeightByHourViewModel();
                 datamodel.CompletionHour = data.Select(x => x.CompletionHour).ToArray();
                 datamodel.TotalWeightInHour = data.Select(x => x.TotalWeightInHour).ToArray();
@@ -133,7 +135,8 @@ namespace WEB.CMS.Controllers
             {
                 var date_time = date != null && date != "" ? DateUtil.StringToDate(date) : null;
 
-                var data = await _vehicleInspectionRepository.GetTotalWeightByHour(date_time);
+                var data = await _vehicleInspectionRepository.GetTotalWeightByHour(date_time)
+                    ?? new List<TotalWeightByHourModel>();
                 var datamodel = new TotalWeightByHourViewModel();
                 datamodel.KhungGio = data.Select(x => x.KhungGio).ToArray();
                 datamodel.SanLuong = data.Select(x => x.SanLuong).ToArray();
@@ -179,7 +182,7 @@ namespace WEB.CMS.Controllers
                 var FromDate = SearchModel.FromDate != null && SearchModel.FromDate != "" ? DateUtil.StringToDate(SearchModel.FromDate) : null;
                 var ToDate = SearchModel.ToDate != null && SearchModel.ToDate != "" ? DateUtil.StringToDate(SearchModel.ToDate) : null;
 
-                var data = await _vehicleInspectionRepository.GetListVehicleInspectionSynthetic(FromDate, ToDate, SearchModel.LoadType);
+                var data = await _vehicleInspectionRepository.GetListVehicleInspectionSynthetic(FromDate, ToDate, SearchModel.LoadType, SearchModel.VehicleNumber);
 
                
                 int _UserId = 0;
@@ -247,7 +250,7 @@ namespace WEB.CMS.Controllers
                 var FromDate = SearchModel.FromDate != null && SearchModel.FromDate != "" ? DateUtil.StringToDate(SearchModel.FromDate) : null;
                 var ToDate   = SearchModel.ToDate != null && SearchModel.ToDate != "" ? DateUtil.StringToDate(SearchModel.ToDate) : null;
 
-                var data = await _vehicleInspectionRepository.GetListVehicleInspectionSynthetic(FromDate, ToDate, SearchModel.LoadType);
+                var data = await _vehicleInspectionRepository.GetListVehicleInspectionSynthetic(FromDate, ToDate, SearchModel.LoadType, SearchModel.VehicleNumber);
 
                 int _UserId = 0;
                 if (HttpContext.User.FindFirst(ClaimTypes.NameIdentifier) != null)

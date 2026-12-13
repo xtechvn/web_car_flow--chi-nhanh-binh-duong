@@ -1,16 +1,110 @@
 ﻿@using Entities.Models
+@using System.Text.Json
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     var userId = !string.IsNullOrEmpty(ViewBag.UserId) ? int.Parse(ViewBag.UserId) : 0;
-    var _ListMenu = (List<Menu>)ViewBag.Menu;
-    var ListNotify = (List<Menu>)ViewBag.GetListNotify;
-    var _ParentMenus = _ListMenu.Where(s => s.ParentId == (int)ViewBag.ParentId).OrderBy(s => s.OrderNo);
-    var ActivedParentId = (int)ViewBag.ParentId;
-    var ActivedMenuId = (int)ViewBag.MenuId;
+    var _ListMenu = (ViewBag.Menu as List<Menu>) ?? new List<Menu>();
+    var ActivedMenuId = ViewBag.MenuId != null ? (int)ViewBag.MenuId : 0;
+    var ActivedParentId = ViewBag.ParentId != null ? (int)ViewBag.ParentId : 0;
+
+    // Chỉ card chức năng trang chủ — cùng parent HomeController (menu_id = 115)
+    const int HomeMenuParentId = 115;
+
+    // Ưu tiên dồn các bước quy trình lên đầu (B1→B6), rồi chức năng hỗ trợ
+    var stepPriority = new (string Link, int Step, string Group)[]
+    {
+        ("/Car/CartoFactory", 1, "Bước 1"),
+        ("/Car/ProcessingIsLoading", 2, "Bước 2"),
+        ("/Car/CallTheScale", 3, "Bước 3"),
+        ("/Car/WeighedInput", 4, "Bước 4"),
+        ("/ListCar/CarCallList", 5, "Bước 5"),
+        ("/ListCar/ListVehicles", 6, "Bước 6"),
+        ("/Inspection", 10, "Đăng ký & Đăng kiểm"),
+        ("/ListCar/Inspection", 10, "Đăng ký & Đăng kiểm"),
+        ("/WaitingRoom", 20, "Phòng chờ"),
+        ("/WaitingRoom/Index", 20, "Phòng chờ"),
+        ("/Configuration", 30, "Cấu hình"),
+        ("/Obd", 30, "Cấu hình"),
+        ("/SummaryReport", 40, "Báo cáo"),
+        ("/Car/RegisteredVehicle", 80, "Khác"),
+        ("/Home/SafetyNotice", 90, "Khác"),
+    };
+
+    int FlowRank(string link)
+    {
+        var path = (link ?? "").Trim().TrimEnd('/');
+        for (var i = 0; i < stepPriority.Length; i++)
+        {
+            var p = stepPriority[i].Link.TrimEnd('/');
+            if (path.Equals(p, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))
+                return stepPriority[i].Step;
+        }
+        return 900;
+    }
+
+    string FlowGroup(string link)
+    {
+        var path = (link ?? "").Trim().TrimEnd('/');
+        foreach (var sp in stepPriority)
+        {
+            var p = sp.Link.TrimEnd('/');
+            if (path.Equals(p, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase))
+                return sp.Group;
+        }
+        return "Khác";
+    }
+
+    var homeCards = _ListMenu
+        .Where(m => m.ParentId == HomeMenuParentId
+                    && !string.IsNullOrWhiteSpace(m.Link)
+                    && m.Link != "#"
+                    && !m.Link.StartsWith("javascript", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(m => FlowRank(m.Link))
+        .ThenBy(m => m.OrderNo ?? 999)
+        .ThenBy(m => m.Name)
+        .ToList();
+
+    string NormalizeIcon(string icon)
+    {
+        if (string.IsNullOrWhiteSpace(icon)) return "";
+        var s = icon.Trim();
+        if (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("/"))
+            return s;
+        return "/" + s.TrimStart('~').TrimStart('/');
+    }
+
+    var searchItems = homeCards.Select(m => new
+    {
+        id = m.Id,
+        name = m.Name ?? "",
+        link = m.Link ?? "",
+        icon = NormalizeIcon(m.Icon ?? ""),
+        group = FlowGroup(m.Link),
+        keywords = string.Join(" ", new[] { m.Name, m.Title, m.Description, m.MenuCode }.Where(s => !string.IsNullOrWhiteSpace(s)))
+    }).ToList();
+    var searchJson = JsonSerializer.Serialize(searchItems);
 }
 <div class="header__logo">
-    <img src="/images/graphics/logo.svg" alt="Cargill">
+    <a href="/" title="Trang chủ">
+        <img src="/images/graphics/logo.svg" alt="Cargill">
+    </a>
 </div>
+
+<div class="header__search">
+    <button type="button" class="hdr-search-trigger" id="hdr_search_trigger" aria-label="Tìm kiếm nhanh các chức năng">
+        <svg class="hdr-search-trigger__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+            <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="hdr-search-trigger__text">Tìm kiếm nhanh các chức năng</span>
+    </button>
+</div>
+
 <div class="header__right">
     <div class="header-actions">
         <a href="/" class="action-btn menu-btn">
@@ -28,23 +122,18 @@
                         @foreach (var subMenu in childDatas)
                         {
                             <li>
-                                <a href="@subMenu.Link" >
-                                    
+                                <a href="@subMenu.Link">
                                     @subMenu.Name
                                 </a>
                             </li>
                         }
                     }
                 }
-
-                @*<li><a href="/Role">⚙️ Quản lý nhóm quyền</a></li>
-                <li><a href="/Department">🏢 Quản lý phòng ban</a></li>*@
             </ul>
         </div>
         <a href="" class="action-btn">
             <img src="/images/icons/bell.svg" alt="Thông báo">
             <span class="badge">00+</span>
-
         </a>
         <div class="settings-dropdown">
             <div class="settings-btn user-box">
@@ -58,7 +147,6 @@
                         <img src="/images/icons/lock.svg" alt=""> Đổi mật khẩu
                     </a>
                 </li>
-
                 <li>
                     <a href="javascript:void(0)" class="btn-logout">
                         <img src="/images/icons/logout.svg" alt=""> Đăng xuất
@@ -66,9 +154,7 @@
                 </li>
             </ul>
         </div>
-
     </div>
-
 </div>
 
-
+<script type="application/json" id="hdr_menu_search_data">@Html.Raw(searchJson)</script>

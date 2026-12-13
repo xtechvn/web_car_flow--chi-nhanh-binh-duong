@@ -13,7 +13,6 @@ using Entities.ViewModels.Car;
 using Microsoft.Data.SqlClient;
 using System.Data;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
-using System.Diagnostics;
 
 
 namespace DAL
@@ -89,11 +88,11 @@ namespace DAL
         {
             try
             {
-                var stopwatch = Stopwatch.StartNew();
                 SqlParameter[] objParam = new SqlParameter[]
                 {
                     new SqlParameter("@Id", model.Id),
                     new SqlParameter("@RecordNumber", (object?)model.RecordNumber ?? DBNull.Value),
+                    new SqlParameter("@LoadingOrder", (object?)model.LoadingOrder ?? DBNull.Value),
                     new SqlParameter("@CustomerName", (object?)model.CustomerName ?? DBNull.Value),
                     new SqlParameter("@VehicleNumber", (object?)model.VehicleNumber ?? DBNull.Value),
                     new SqlParameter("@RegisterDateOnline", (object?)model.RegisterDateOnline ?? DBNull.Value),
@@ -127,6 +126,7 @@ namespace DAL
                     new SqlParameter("@AudioPath", (object?)model.AudioPath ?? DBNull.Value),
                     new SqlParameter("@Rank", (object?)model.Rank ?? DBNull.Value),
                     new SqlParameter("@CSNotes", (object?)model.CSNotes ?? DBNull.Value),
+                    new SqlParameter("@CSInternalNotes", (object?)model.CSInternalNotes ?? DBNull.Value),
                     new SqlParameter("@VehicleWeightIn", (object?)model.VehicleWeightIn ?? DBNull.Value),
                     new SqlParameter("@VehicleWeightOut", (object?)model.VehicleWeightOut ?? DBNull.Value),
                     new SqlParameter("@GoodsType", (object?)model.GoodsType ?? DBNull.Value),
@@ -135,8 +135,6 @@ namespace DAL
 
                 // Gọi SP
                 var dt = _DbWorker.ExecuteNonQuery(StoreProcedureConstant.sp_UpdateVehicleInspection, objParam);
-                stopwatch.Stop();
-                LogHelper.InsertLogTelegram("UpdateVehicleInspection - VehicleInspectionDAL time: " + stopwatch.ElapsedMilliseconds);
                 return dt;
             }
             catch (Exception ex)
@@ -144,6 +142,45 @@ namespace DAL
                 LogHelper.InsertLogTelegram("UpdateVehicleInspection - VehicleInspectionDAL: " + ex);
                 return -1;
             }
+        }
+
+        public int UpdateCheckerForklift(int id, string checkerName, string forkliftName)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@Id", id),
+                    new SqlParameter("@CheckerName", (object?)checkerName ?? DBNull.Value),
+                    new SqlParameter("@ForkliftName", (object?)forkliftName ?? DBNull.Value),
+                };
+                return _DbWorker.ExecuteNonQuery("sp_UpdateVehicleCheckerForklift", objParam);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateCheckerForklift - VehicleInspectionDAL: " + ex);
+                return -1;
+            }
+        }
+
+        /// <summary>#19: Gán LoadingOrder (TT Đăng tài) lần đầu khi xe đã có VehicleArrivalDate.</summary>
+        public int? AssignLoadingOrder(int id)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@Id", id),
+                };
+                var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_AssignVehicleLoadingOrder, objParam);
+                if (dt != null && dt.Rows.Count > 0 && dt.Rows[0]["LoadingOrder"] != DBNull.Value)
+                    return Convert.ToInt32(dt.Rows[0]["LoadingOrder"]);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("AssignLoadingOrder - VehicleInspectionDAL: " + ex);
+            }
+            return null;
         }
 
         public async Task<CartoFactoryModel> GetDetailtVehicleInspection(int id)
@@ -172,7 +209,7 @@ namespace DAL
         {
             try
             {
-                SqlParameter[] objParam_order = new SqlParameter[24];
+                SqlParameter[] objParam_order = new SqlParameter[25];
                 objParam_order[0] = new SqlParameter("@RecordNumber", model.QueueNumber);
                 objParam_order[1] = new SqlParameter("@CustomerName", model.Name);
                 objParam_order[2] = new SqlParameter("@VehicleNumber", model.PlateNumber);
@@ -196,9 +233,8 @@ namespace DAL
                 objParam_order[20] = new SqlParameter("@VehicleTroughStatus", DBNull.Value);
                 objParam_order[21] = new SqlParameter("@CreatedBy", 0);
                 objParam_order[22] = new SqlParameter("@CreatedDate", DBNull.Value);
-                objParam_order[23] = new SqlParameter("@AudioPath", model.AudioPath);
-
-
+                objParam_order[23] = new SqlParameter("@AudioPath", (object?)model.AudioPath ?? DBNull.Value);
+                objParam_order[24] = new SqlParameter("@AudioPathMang", (object?)model.AudioPathMang ?? DBNull.Value);
 
                 var id = _DbWorker.ExecuteNonQuery("sp_InsertVehicleInspection", objParam_order);
                 return id;
@@ -213,23 +249,62 @@ namespace DAL
         {
             try
             {
-                SqlParameter[] objParam = new SqlParameter[]
-                {
-                    new SqlParameter("@VehicleNumber", VehicleNumber),
-
-                };
-                var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_GetListVehicleInspectionByVehicleNumber, objParam);
-                if (dt != null && dt.Rows.Count > 0)
-                {
-                    var AudioPath = dt.Rows[0]["AudioPath"].Equals(DBNull.Value) ? null : dt.Rows[0]["AudioPath"].ToString();
-                    return AudioPath;
-                }
+                var reuse = await GetReuseAudioByVehicleNumber(VehicleNumber);
+                return reuse.AudioPath;
             }
             catch (Exception ex)
             {
                 LogHelper.InsertLogTelegram("GetAudioPathByVehicleNumber - VehicleInspectionDAL: " + ex);
             }
             return null;
+        }
+
+        /// <summary>
+        /// Lấy link TTS đã gen theo biển (bản ghi mới nhất có link) — AudioPath + AudioPathMang tách riêng.
+        /// </summary>
+        public async Task<(string AudioPath, string AudioPathMang)> GetReuseAudioByVehicleNumber(string VehicleNumber)
+        {
+            string audioPath = null;
+            string audioPathMang = null;
+            try
+            {
+                if (string.IsNullOrWhiteSpace(VehicleNumber))
+                    return (null, null);
+
+                await using var conn = new SqlConnection(_connection);
+                await conn.OpenAsync();
+
+                await using (var cmd = new SqlCommand(@"
+SELECT TOP 1 AudioPath
+FROM dbo.VehicleInspection
+WHERE VehicleNumber = @VehicleNumber
+  AND AudioPath IS NOT NULL AND LTRIM(RTRIM(AudioPath)) <> ''
+ORDER BY RegisterDateOnline DESC, Id DESC;", conn))
+                {
+                    cmd.Parameters.AddWithValue("@VehicleNumber", VehicleNumber.Trim());
+                    var o = await cmd.ExecuteScalarAsync();
+                    if (o != null && o != DBNull.Value)
+                        audioPath = o.ToString();
+                }
+
+                await using (var cmd = new SqlCommand(@"
+SELECT TOP 1 AudioPathMang
+FROM dbo.VehicleInspection
+WHERE VehicleNumber = @VehicleNumber
+  AND AudioPathMang IS NOT NULL AND LTRIM(RTRIM(AudioPathMang)) <> ''
+ORDER BY RegisterDateOnline DESC, Id DESC;", conn))
+                {
+                    cmd.Parameters.AddWithValue("@VehicleNumber", VehicleNumber.Trim());
+                    var o = await cmd.ExecuteScalarAsync();
+                    if (o != null && o != DBNull.Value)
+                        audioPathMang = o.ToString();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("GetReuseAudioByVehicleNumber - VehicleInspectionDAL: " + ex);
+            }
+            return (audioPath, audioPathMang);
         }
         public async Task<List<CartoFactoryModel>> GetListVehicleInspectionSynthetic(DateTime? FromDate, DateTime? ToDate, int LoadType)
         {
@@ -293,9 +368,9 @@ namespace DAL
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("CountTotalVehicleInspectionSynthetic - VehicleInspectionDAL: " + ex);
+                LogHelper.InsertLogTelegram("GetTotalWeightByHour - VehicleInspectionDAL: " + ex);
             }
-            return null;
+            return new List<TotalWeightByHourModel>();
         }
         public async Task<List<TotalWeightByHourModel>> GetTotalWeightByWeightGroup(DateTime? RegistrationTime)
         {
@@ -315,9 +390,9 @@ namespace DAL
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("CountTotalVehicleInspectionSynthetic - VehicleInspectionDAL: " + ex);
+                LogHelper.InsertLogTelegram("GetTotalWeightByWeightGroup - VehicleInspectionDAL: " + ex);
             }
-            return null;
+            return new List<TotalWeightByHourModel>();
         }
         public async Task<List<TotalWeightByHourModel>> GetTotalWeightByTroughType(DateTime? RegistrationTime)
         {
@@ -337,9 +412,9 @@ namespace DAL
             }
             catch (Exception ex)
             {
-                LogHelper.InsertLogTelegram("CountTotalVehicleInspectionSynthetic - VehicleInspectionDAL: " + ex);
+                LogHelper.InsertLogTelegram("GetTotalWeightByTroughType - VehicleInspectionDAL: " + ex);
             }
-            return null;
+            return new List<TotalWeightByHourModel>();
         }
         public async Task<List<CartoFactoryModel>> GetListVehicleProcessingIsLoading(CartoFactorySearchModel searchModel)
         {
@@ -519,12 +594,12 @@ namespace DAL
             {
                 SqlParameter[] objParam = new SqlParameter[]
                  {
-                        new SqlParameter("@VehicleInspectionId", model.VehicleInspectionId),
-                        new SqlParameter("@TroughType", model.TroughType),
-                        new SqlParameter("@VehicleTroughWeight", model.VehicleTroughWeight),
-                        new SqlParameter("@CreatedBy", model.CreatedBy),
-                        new SqlParameter("@StartDate", (object)model.StartDate ?? DBNull.Value),
-                        new SqlParameter("@EndDate", (object)model.EndDate ?? DBNull.Value)
+                        new SqlParameter("@VehicleInspectionId", (object?)model.VehicleInspectionId ?? DBNull.Value),
+                        new SqlParameter("@TroughType", (object?)model.TroughType ?? DBNull.Value),
+                        new SqlParameter("@VehicleTroughWeight", (object?)model.VehicleTroughWeight ?? DBNull.Value),
+                        new SqlParameter("@CreatedBy", (object?)model.CreatedBy ?? DBNull.Value),
+                        new SqlParameter("@StartDate", (object?)model.StartDate ?? DBNull.Value),
+                        new SqlParameter("@EndDate", (object?)model.EndDate ?? DBNull.Value)
                  };
 
                 var dt = _DbWorker.ExecuteNonQuery(StoreProcedureConstant.SP_InsertTroughWeight, objParam);
@@ -555,6 +630,23 @@ namespace DAL
             catch (Exception ex)
             {
                 LogHelper.InsertLogTelegram("UpdateTroughWeight - VehicleInspectionDAL: " + ex);
+            }
+            return -1;
+        }
+        public async Task<int> DeleteTroughWeightByVehicleAndType(int vehicleInspectionId, int troughType)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@VehicleInspectionId", vehicleInspectionId),
+                    new SqlParameter("@TroughType", troughType),
+                };
+                return _DbWorker.ExecuteNonQuery(StoreProcedureConstant.SP_DeleteTroughWeightByVehicleAndType, objParam);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("DeleteTroughWeightByVehicleAndType - VehicleInspectionDAL: " + ex);
             }
             return -1;
         } 
@@ -616,6 +708,45 @@ namespace DAL
             catch (Exception ex)
             {
                 LogHelper.InsertLogTelegram("UpdateVehicleLoadTaken - VehicleInspectionDAL: " + ex);
+            }
+            return -1;
+        }
+        public async Task<int> UpdateDiffClassify(int id, int diffClassify)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@Id", id),
+                    new SqlParameter("@DiffClassify", diffClassify),
+                };
+                var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_UpdateVehicleDiffClassify, objParam);
+                if (dt != null && dt.Rows.Count > 0)
+                    return Convert.ToInt32(dt.Rows[0]["Result"]);
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateDiffClassify - VehicleInspectionDAL: " + ex);
+            }
+            return -1;
+        }
+        public async Task<int> UpdateNetWeightRepeatTruck(int id, decimal? netWeightRepeat, decimal? netWeightTruck, int? updatedBy)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@Id", id),
+                    new SqlParameter("@NetWeightRepeat", (object?)netWeightRepeat ?? DBNull.Value),
+                    new SqlParameter("@NetWeightTruck", (object?)netWeightTruck ?? DBNull.Value),
+                    new SqlParameter("@UpdatedBy", (object?)updatedBy ?? DBNull.Value),
+                };
+                return _DbWorker.ExecuteNonQuery(StoreProcedureConstant.SP_UpdateVehicleNetWeightRepeatTruck, objParam);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateNetWeightRepeatTruck - VehicleInspectionDAL: " + ex);
             }
             return -1;
         }
@@ -763,6 +894,103 @@ namespace DAL
                 LogHelper.InsertLogTelegram("ClearWeighInSkuByVehicleId - VehicleInspectionDAL: " + ex);
             }
             return -1;
+        }
+
+        public async Task<List<VehicleMultiWeightModel>> GetMultiWeightByVehicleIds(IEnumerable<int> vehicleIds)
+        {
+            try
+            {
+                var ids = vehicleIds?.Where(x => x > 0).Distinct().ToList();
+                if (ids == null || ids.Count == 0) return new List<VehicleMultiWeightModel>();
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@VehicleInspectionIds", string.Join(",", ids))
+                };
+                var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_GetVehicleMultiWeightByVehicleIds, objParam);
+                if (dt != null && dt.Rows.Count > 0)
+                    return dt.ToList<VehicleMultiWeightModel>();
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("GetMultiWeightByVehicleIds - VehicleInspectionDAL: " + ex);
+            }
+            return new List<VehicleMultiWeightModel>();
+        }
+
+        public async Task<VehicleMultiWeightModel> InsertMultiWeight(int vehicleInspectionId, byte weightKind, decimal weight, int? userId)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@VehicleInspectionId", vehicleInspectionId),
+                    new SqlParameter("@WeightKind", weightKind),
+                    new SqlParameter("@Weight", SqlDbType.Decimal) { Precision = 18, Scale = 3, Value = weight },
+                    new SqlParameter("@CreatedBy", (object?)userId ?? DBNull.Value),
+                };
+                var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_InsertVehicleMultiWeight, objParam);
+                if (dt != null && dt.Rows.Count > 0)
+                    return dt.ToList<VehicleMultiWeightModel>().FirstOrDefault();
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("InsertMultiWeight - VehicleInspectionDAL: " + ex);
+            }
+            return null;
+        }
+
+        public async Task<(int result, int vehicleId, byte kind, decimal parentSum)> UpdateMultiWeight(long id, decimal weight, int? userId)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@Id", id),
+                    new SqlParameter("@Weight", SqlDbType.Decimal) { Precision = 18, Scale = 3, Value = weight },
+                    new SqlParameter("@UpdatedBy", (object?)userId ?? DBNull.Value),
+                };
+                var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_UpdateVehicleMultiWeight, objParam);
+                if (dt != null && dt.Rows.Count > 0)
+                {
+                    var result = dt.Columns.Contains("Result") ? Convert.ToInt32(dt.Rows[0]["Result"]) : 1;
+                    var vid = dt.Columns.Contains("VehicleInspectionId") ? Convert.ToInt32(dt.Rows[0]["VehicleInspectionId"]) : 0;
+                    var kind = dt.Columns.Contains("WeightKind") ? Convert.ToByte(dt.Rows[0]["WeightKind"]) : (byte)0;
+                    var sum = dt.Columns.Contains("ParentSum") ? Convert.ToDecimal(dt.Rows[0]["ParentSum"]) : 0m;
+                    return (result, vid, kind, sum);
+                }
+                return (1, 0, 0, 0m);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("UpdateMultiWeight - VehicleInspectionDAL: " + ex);
+            }
+            return (-1, 0, 0, 0m);
+        }
+
+        public async Task<(int result, int vehicleId, byte kind, decimal parentSum)> DeleteMultiWeight(long id)
+        {
+            try
+            {
+                SqlParameter[] objParam = new SqlParameter[]
+                {
+                    new SqlParameter("@Id", id),
+                };
+                var dt = _DbWorker.GetDataTable(StoreProcedureConstant.SP_DeleteVehicleMultiWeight, objParam);
+                if (dt != null && dt.Rows.Count > 0)
+                {
+                    var result = dt.Columns.Contains("Result") ? Convert.ToInt32(dt.Rows[0]["Result"]) : 1;
+                    var vid = dt.Columns.Contains("VehicleInspectionId") ? Convert.ToInt32(dt.Rows[0]["VehicleInspectionId"]) : 0;
+                    var kind = dt.Columns.Contains("WeightKind") ? Convert.ToByte(dt.Rows[0]["WeightKind"]) : (byte)0;
+                    var sum = dt.Columns.Contains("ParentSum") ? Convert.ToDecimal(dt.Rows[0]["ParentSum"]) : 0m;
+                    return (result, vid, kind, sum);
+                }
+                return (1, 0, 0, 0m);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.InsertLogTelegram("DeleteMultiWeight - VehicleInspectionDAL: " + ex);
+            }
+            return (-1, 0, 0, 0m);
         }
     }
 }

@@ -85,9 +85,6 @@ var _obd_setting = {
         $('#btn_add_row_obd').on('click', function () {
             _obd_setting.AddRow();
         });
-        $('#btn_tour_obd').on('click', function () {
-            _obd_tour.Start();
-        });
 
         var grid = $('#grid_data');
         grid.on('click', '.obd-page-link', function () {
@@ -264,7 +261,6 @@ var _obd_setting = {
             },
             success: function (html) {
                 $('#grid_data').html(html);
-                _obd_tour.StartIfFirstTime();
             },
             error: function () {
                 _msgalert.error('Không tải được danh sách OBD, vui lòng thử lại');
@@ -383,8 +379,6 @@ var _obd_setting = {
             return;
         }
         var state = _obd_setting.state;
-        var parts = (state.loadingDate || '').split('-');
-        var dateText = parts.length === 3 ? parts[2] + '/' + parts[1] + '/' + parts[0] : '';
         var versionText = state.totalVersion > 0 ? state.version : 1;
 
         tbody.find('.obd-empty-row').hide();
@@ -392,9 +386,10 @@ var _obd_setting = {
             '<tr class="obd-new-row">'
             + '<td>Mới</td>'
             + '<td><input type="text" class="obd-inline-input obd-new-delivery" maxlength="18" inputmode="numeric" placeholder="Delivery"></td>'
-            + '<td>' + dateText + '</td>'
-            + '<td>' + versionText + '</td>'
+            + '<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>'
             + '<td><input type="text" class="obd-inline-input obd-new-weight" maxlength="25" placeholder="VD: 7,000.000"></td>'
+            + '<td></td><td></td><td></td><td></td><td></td>'
+            + '<td>' + versionText + '</td>'
             + '<td></td><td></td>'
             + '<td><span class="obd-actions">'
             + '<button type="button" class="obd-btn obd-btn--primary obd-btn--sm obd-btn-new-save">Lưu</button>'
@@ -411,9 +406,11 @@ var _obd_setting = {
             .append($('<td class="fw-600 obd-delivery-cell">')
                 .append($('<span class="obd-delivery-text">').text(data.delivery))
                 .append($('<input type="text" class="obd-inline-input obd-delivery-input" maxlength="18" inputmode="numeric" style="display:none;">').val(data.delivery)))
-            .append(text(data.loadingDateText))
-            .append(text(data.version))
+            .append(text('')).append(text('')).append(text('')).append(text(''))
+            .append(text('')).append(text('')).append(text('')).append(text(''))
             .append(text(data.netWeightText).addClass('text-right'))
+            .append(text('')).append(text('')).append(text('')).append(text('')).append(text(''))
+            .append(text(data.version))
             .append(text(data.userCreateName))
             .append(text(''))
             .append($('<td>').append(
@@ -476,146 +473,6 @@ var _obd_setting = {
                 buttons.prop('disabled', false);
             }
         });
-    }
-};
-
-var _obd_tour = {
-    STORAGE_KEY: 'obd_setting_tour_done',
-    steps: [
-        {
-            target: '#btn_import_obd',
-            title: 'Thêm cấu hình OBD',
-            body: 'Bấm để chọn file Excel (.xlsx). Hàng 1 là tiêu đề <b>Delivery</b> và <b>Net Weight</b>. Mỗi lần import thành công sẽ tạo một <b>version mới</b> của ngày hiện tại.'
-        },
-        {
-            target: '.obd-import__hint',
-            title: 'Giới hạn file',
-            body: 'File tối đa 5MB / 10.000 dòng. Nếu file có lỗi, toàn bộ file bị từ chối và danh sách lỗi theo từng dòng sẽ hiện ngay phía trên bộ lọc.'
-        },
-        {
-            target: '#obd_filter',
-            title: 'Bộ lọc',
-            body: 'Tìm theo mã <b>Delivery</b>, chọn <b>Loading Date</b> (mặc định là ngày nghiệp vụ theo giờ cut-off) và chọn <b>Version</b> để xem lại các lần import trước.'
-        },
-        {
-            target: '#obd_version_banner',
-            title: 'Trạng thái version',
-            body: 'Màu xanh: đang xem version mới nhất. Màu cam: đang xem version cũ, bấm "Xem version mới nhất" để quay lại.'
-        },
-        {
-            target: '#obd_stats',
-            title: 'Thống kê',
-            body: 'Tổng số Delivery, tổng số version trong ngày và tổng Net Weight của version đang xem.'
-        },
-        {
-            target: '#btn_add_row_obd',
-            title: 'Thêm dòng thủ công',
-            body: 'Thêm nhanh một Delivery ngay trên bảng. Chỉ dùng được khi đang xem ngày hiện tại và version mới nhất.'
-        },
-        {
-            target: '#grid_data .obd-table th:last-child',
-            title: 'Sửa Delivery và xem lịch sử',
-            body: 'Bấm icon sửa ở cột Thao tác để sửa Delivery trực tiếp trên dòng. Nhấn <b>Enter</b> để lưu, <b>Esc</b> để hủy. Bấm icon đồng hồ để xem lịch sử thao tác của dòng đó.'
-        }
-    ],
-    index: 0,
-    activeSteps: [],
-    started: false,
-
-    StartIfFirstTime: function () {
-        if (_obd_tour.started) return;
-        try {
-            if (sessionStorage.getItem(_obd_tour.STORAGE_KEY)) return;
-        } catch (e) { return; }
-        _obd_tour.Start();
-    },
-
-    Start: function () {
-        _obd_tour.Close(false);
-        _obd_tour.started = true;
-        _obd_tour.activeSteps = $.grep(_obd_tour.steps, function (step) {
-            return $(step.target).filter(':visible').length > 0;
-        });
-        if (_obd_tour.activeSteps.length === 0) return;
-
-        $('body').append('<div class="obd-tour-spot"></div>'
-            + '<div class="obd-tour-pop" role="dialog">'
-            + '<div class="obd-tour-pop__title"></div>'
-            + '<div class="obd-tour-pop__body"></div>'
-            + '<div class="obd-tour-pop__foot">'
-            + '<span class="obd-tour-pop__step"></span>'
-            + '<span class="obd-tour-pop__skip">Bỏ qua</span>'
-            + '<button type="button" class="obd-btn obd-btn--outline obd-btn--sm obd-tour-prev">Quay lại</button>'
-            + '<button type="button" class="obd-btn obd-btn--primary obd-btn--sm obd-tour-next">Tiếp</button>'
-            + '</div></div>');
-
-        $('.obd-tour-pop__skip').on('click', function () { _obd_tour.Close(true); });
-        $('.obd-tour-prev').on('click', function () { _obd_tour.Show(_obd_tour.index - 1); });
-        $('.obd-tour-next').on('click', function () {
-            if (_obd_tour.index >= _obd_tour.activeSteps.length - 1) _obd_tour.Close(true);
-            else _obd_tour.Show(_obd_tour.index + 1);
-        });
-        $(window).on('resize.obdtour scroll.obdtour', _obd_tour.Position);
-        $(document).on('keydown.obdtour', function (e) {
-            if (e.key === 'Escape') _obd_tour.Close(true);
-        });
-
-        _obd_tour.Show(0);
-    },
-
-    Show: function (index) {
-        var steps = _obd_tour.activeSteps;
-        if (index < 0 || index >= steps.length) return;
-        _obd_tour.index = index;
-        var step = steps[index];
-        var isLast = index === steps.length - 1;
-
-        $('.obd-tour-pop__title').text(step.title);
-        $('.obd-tour-pop__body').html(step.body);
-        $('.obd-tour-pop__step').text((index + 1) + ' / ' + steps.length);
-        $('.obd-tour-prev').toggle(index > 0);
-        $('.obd-tour-next').text(isLast ? 'Hoàn tất' : 'Tiếp');
-
-        var target = $(step.target).filter(':visible').first()[0];
-        if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        setTimeout(_obd_tour.Position, 250);
-        _obd_tour.Position();
-    },
-
-    Position: function () {
-        var step = _obd_tour.activeSteps[_obd_tour.index];
-        var target = step ? $(step.target).filter(':visible').first()[0] : null;
-        var pop = $('.obd-tour-pop');
-        if (!target || pop.length === 0) return;
-
-        var padding = 6;
-        var rect = target.getBoundingClientRect();
-        $('.obd-tour-spot').css({
-            top: rect.top - padding,
-            left: rect.left - padding,
-            width: rect.width + padding * 2,
-            height: rect.height + padding * 2
-        });
-
-        var popWidth = pop.outerWidth();
-        var popHeight = pop.outerHeight();
-        var gap = 12;
-        var top = rect.bottom + padding + gap;
-        if (top + popHeight > window.innerHeight - 8) {
-            top = Math.max(8, rect.top - padding - gap - popHeight);
-        }
-        var left = rect.left + rect.width / 2 - popWidth / 2;
-        left = Math.max(8, Math.min(left, window.innerWidth - popWidth - 8));
-        pop.css({ top: top, left: left });
-    },
-
-    Close: function (markDone) {
-        $('.obd-tour-spot, .obd-tour-pop').remove();
-        $(window).off('.obdtour');
-        $(document).off('.obdtour');
-        if (markDone) {
-            try { sessionStorage.setItem(_obd_tour.STORAGE_KEY, '1'); } catch (e) { }
-        }
     }
 };
 

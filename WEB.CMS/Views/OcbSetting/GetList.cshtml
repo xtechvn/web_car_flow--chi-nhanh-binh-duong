@@ -1,5 +1,6 @@
-@using Entities.ViewModels.ObdConfig
+﻿@using Entities.ViewModels.ObdConfig
 @using WEB.CMS.Controllers
+@using Utilities
 @model List<ObdConfigModel>
 @{
     var pageIndex = (int)ViewBag.PageIndex;
@@ -18,12 +19,24 @@
         <thead>
             <tr>
                 <th style="width: 50px;">STT</th>
-                <th>Delivery (OBD)</th>
-                <th>Loading Date</th>
+                <th class="th-stack">Delivery<br /><span class="th-sub">(OBD)</span></th>
+                <th class="th-stack">Loading<br /><span class="th-sub">Date</span></th>
+                <th class="th-stack">Ship-to<br /><span class="th-sub">Party</span></th>
+                <th class="th-stack">Name<br /><span class="th-sub">ship-to party</span></th>
+                <th>Material</th>
+                <th class="th-stack">Item<br /><span class="th-sub">Description</span></th>
+                <th class="th-stack">Delivery<br /><span class="th-sub">Quantity</span></th>
+                <th>Batch</th>
+                <th class="th-stack">Total<br /><span class="th-sub">Weight</span></th>
+                <th class="th-stack">Net Weight<br /><span class="th-sub">(kg)</span></th>
+                <th class="th-stack">Purchasing<br /><span class="th-sub">Document</span></th>
+                <th class="th-stack">Created<br /><span class="th-sub">By</span></th>
+                <th class="th-stack">Shipping<br /><span class="th-sub">Point</span></th>
+                <th class="th-stack">Goods<br /><span class="th-sub">Movement Sts</span></th>
+                <th class="th-stack">Act. Gds<br /><span class="th-sub">Mvmnt Date</span></th>
                 <th>Version</th>
-                <th>Net Weight (kg)</th>
-                <th>User Create</th>
-                <th>User Update</th>
+                <th class="th-stack">User<br /><span class="th-sub">Create</span></th>
+                <th class="th-stack">User<br /><span class="th-sub">Update</span></th>
                 <th style="width: 110px;">Thao tác</th>
             </tr>
         </thead>
@@ -31,7 +44,7 @@
             @if (Model == null || Model.Count == 0)
             {
                 <tr class="obd-empty-row">
-                    <td colspan="8">Không có dữ liệu</td>
+                    <td colspan="20">Không có dữ liệu</td>
                 </tr>
             }
             else
@@ -44,11 +57,23 @@
                             <span class="obd-delivery-text">@item.Delivery</span>
                             <input type="text" class="obd-inline-input obd-delivery-input" value="@item.Delivery" maxlength="18" inputmode="numeric" style="display:none;">
                         </td>
-                        <td>@item.LoadingDate.ToString("dd/MM/yyyy")</td>
-                        <td>@item.Version</td>
+                        <td>@ObdSettingController.FormatDate(item.FileLoadingDate)</td>
+                        <td>@item.ShipToParty</td>
+                        <td class="text-left">@item.ShipToPartyName</td>
+                        <td>@item.Material</td>
+                        <td class="text-left obd-desc">@item.ItemDescription</td>
+                        <td class="text-right">@ObdSettingController.FormatWeight(item.DeliveryQuantity)</td>
+                        <td>@item.Batch</td>
+                        <td class="text-right">@ObdSettingController.FormatWeight(item.TotalWeight)</td>
                         <td class="text-right">@ObdSettingController.FormatWeight(item.NetWeight)</td>
+                        <td>@item.PurchasingDocument</td>
+                        <td>@item.FileCreatedBy</td>
+                        <td>@item.ShippingPoint</td>
+                        <td>@item.GoodsMovementSts</td>
+                        <td>@ObdSettingController.FormatDate(item.ActualGoodsMovementDate)</td>
+                        <td>@item.Version</td>
                         <td>@item.UserCreateName</td>
-                        <td title="@(item.UpdateLast.HasValue ? "Cập nhật lúc " + item.UpdateLast.Value.ToString("HH:mm dd/MM/yyyy") : "")">@item.UserUpdateName</td>
+                        <td title="@(item.UpdateLast.HasValue ? "Cập nhật lúc " + item.UpdateLast.Value.ToString(CmsDateDisplay.DateTimeFormat) : "")">@item.UserUpdateName</td>
                         <td>
                             <span class="obd-actions obd-actions--view">
                                 <i class="icon-edit obd-btn-edit" title="Sửa Delivery"></i>
