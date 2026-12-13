@@ -23,4 +23,8 @@
     <ProjectReference Include="..\WEB.CMS\Web.Cargill.CMS.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Golden\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

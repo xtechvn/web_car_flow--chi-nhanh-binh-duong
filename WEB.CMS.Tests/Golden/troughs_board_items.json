@@ -1,0 +1,16 @@
+[
+  {
+    "troughNumber": 1,
+    "isOccupied": false,
+    "troughStatusLabelVi": "Trống"
+  },
+  {
+    "troughNumber": 3,
+    "vehicleNumber": "61C99999",
+    "queueNumber": 12,
+    "troughStatus": 1,
+    "troughStatusLabelVi": "Đã gọi",
+    "statusSince": "2026-12-13T11:00:00",
+    "isOccupied": true
+  }
+]

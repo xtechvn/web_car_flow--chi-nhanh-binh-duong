@@ -1,0 +1,10 @@
+{
+  "queueNumber": 7,
+  "currentStage": "B3",
+  "currentStageLabelVi": "B3 — Gọi vào cân",
+  "listKind": "at_factory",
+  "vehiclesAhead": 4,
+  "avgMinutesPerVehicleToday": 12,
+  "sampleCount": 2,
+  "estimateFormula": "estimatedWaitMinutes = vehiclesAhead * avgMinutesPerVehicleToday; avg = AVG(completed stage duration) for same stage on current business date; null when sampleCount < 3"
+}

@@ -1,0 +1,126 @@
+namespace WEB.CMS.Chatbot.Data
+{
+    public sealed class ChatbotDriverVehicleRow
+    {
+        public int Id { get; set; }
+        public int? RecordNumber { get; set; }
+        public int? LoadingOrder { get; set; }
+        public string? VehicleNumber { get; set; }
+        public DateTime? RegisterDateOnline { get; set; }
+        public DateTime BusinessDate { get; set; }
+        public string? ListKind { get; set; }
+        public int? VehicleStatus { get; set; }
+        public int? LoadingStatus { get; set; }
+        public int? VehicleWeighingType { get; set; }
+        public int? VehicleWeighedstatus { get; set; }
+        public int? TroughType { get; set; }
+        public int? VehicleTroughStatus { get; set; }
+        public int? VehicleWeighingStatus { get; set; }
+        public DateTime? VehicleArrivalDate { get; set; }
+        public DateTime? ProcessingIsLoadingDate { get; set; }
+        public DateTime? VehicleWeighingTimeComeIn { get; set; }
+        public DateTime? VehicleWeighingTimeComeOut { get; set; }
+        public DateTime? TimeCallVehicleTroughTimeComeIn { get; set; }
+        public DateTime? VehicleTroughTimeComeIn { get; set; }
+        public DateTime? VehicleTroughTimeComeOut { get; set; }
+        public DateTime? VehicleWeighingTimeComplete { get; set; }
+        public int? LoadType { get; set; }
+    }
+
+    public sealed class ChatbotQueuePositionRow
+    {
+        public int Id { get; set; }
+        public int VehiclesAhead { get; set; }
+        public double? AvgMinutesPerVehicle { get; set; }
+        public int SampleCount { get; set; }
+        public int? EstimatedWaitMinutes { get; set; }
+        public string? CurrentStage { get; set; }
+        public string? ListKind { get; set; }
+        public int? RecordNumber { get; set; }
+    }
+
+    public sealed class ChatbotCallStatusRow
+    {
+        public int Id { get; set; }
+        public int CalledToScale { get; set; }
+        public DateTime? CalledToScaleAt { get; set; }
+        public int CalledToTrough { get; set; }
+        public DateTime? CalledToTroughAt { get; set; }
+        public int? TroughNumber { get; set; }
+        public int? TroughStatus { get; set; }
+        public string? TroughStatusLabelVi { get; set; }
+        public DateTime? TroughStatusSince { get; set; }
+    }
+
+    public sealed class ChatbotInspectionRow
+    {
+        public int Id { get; set; }
+        public DateTime? ExpirationDate { get; set; }
+        public int Status { get; set; }
+    }
+
+    public sealed class ChatbotRegistrationRulesRow
+    {
+        public string? TimeReset { get; set; }
+        public int CounterResetOffsetMinutes { get; set; }
+        public int SamePlateLockMinutes { get; set; }
+        public DateTime NowLocal { get; set; }
+        public DateTime BusinessDateForRegistrationNow { get; set; }
+        public DateTime PeriodStart { get; set; }
+        public DateTime PeriodEnd { get; set; }
+    }
+
+    public sealed class ChatbotTroughBoardRow
+    {
+        public int TroughNumber { get; set; }
+        public string? VehicleNumber { get; set; }
+        public int? QueueNumber { get; set; }
+        public int? TroughStatus { get; set; }
+        public string? TroughStatusLabelVi { get; set; }
+        public DateTime? StatusSince { get; set; }
+        public int IsOccupied { get; set; }
+    }
+
+    public sealed class ChatbotWeighingExceptionRow
+    {
+        public int Id { get; set; }
+        public string? VehicleNumber { get; set; }
+        public int? RecordNumber { get; set; }
+        public int? LoadingOrder { get; set; }
+        public string? CustomerName { get; set; }
+        public string? ExceptionKind { get; set; }
+        public string? WeightApproveStatus { get; set; }
+        public decimal? CheckLoadWeight { get; set; }
+        public decimal? VehicleWeightMax { get; set; }
+        public decimal? ObdNetWeightTotal { get; set; }
+        public int? GoodsType { get; set; }
+        public decimal? TareDiffKg { get; set; }
+        public decimal? NetWeightRepeat { get; set; }
+        public decimal? NetWeightTruck { get; set; }
+        public decimal? VehicleWeightOut { get; set; }
+        public decimal? ObdTotalWeightSum { get; set; }
+    }
+
+    public sealed class ChatbotInspectionExpiringRow
+    {
+        public int VehicleId { get; set; }
+        public string? VehicleNumber { get; set; }
+        public int? RecordNumber { get; set; }
+        public DateTime? ExpirationDate { get; set; }
+        public int Status { get; set; }
+    }
+
+    public sealed class ChatbotObdDailySummaryRow
+    {
+        public int Count { get; set; }
+        public decimal TotalNetWeight { get; set; }
+    }
+
+    public sealed class ChatbotObdShipToRow
+    {
+        public string? ShipToParty { get; set; }
+        public string? ShipToPartyName { get; set; }
+        public int Count { get; set; }
+        public decimal TotalNetWeight { get; set; }
+    }
+}

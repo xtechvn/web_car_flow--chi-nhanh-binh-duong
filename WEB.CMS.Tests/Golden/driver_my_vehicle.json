@@ -1,0 +1,10 @@
+{
+  "queueNumber": 3,
+  "registrationTime": "2026-12-13T08:30:00",
+  "businessDate": "2026-12-13T00:00:00",
+  "currentStage": "B1",
+  "currentStageLabelVi": "B1 — Đến nhà máy / bảo vệ",
+  "listKind": "at_factory",
+  "listKindLabelVi": "Danh sách xe đến nhà máy",
+  "vehicleNumber": "61C12345"
+}

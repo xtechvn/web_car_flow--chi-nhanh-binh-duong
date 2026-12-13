@@ -4,6 +4,22 @@ Mỗi lần thay đổi code phải thêm một mục mới ở đầu file: ng�
 
 ---
 
+## 2026-12-13 – Chatbot read-only Q&A (scopes + driver/ops endpoints)
+
+**Mục đích:** Chatbot chỉ Q&A đọc. Write tắt mặc định; thêm scope `driver`/`read`/`write`; endpoint tài xế + board nội bộ; SP trong `Database/Chatbot/`.
+
+**Config:** `ChatbotApi:WritesEnabled=false` (default) → register/status/notes trả 404 + ẩn Swagger.  
+**Scopes:** `driver` → `driver/*` + `info/*`; `read` → mọi GET; `write` → ghi (unused khi WritesEnabled=false).  
+**SQL:** `Database/Chatbot/*.sql` — chạy trên DB copy trước; role `chatbot_reader` EXECUTE-only.  
+**Contract:** `docs/chatbot-api.md` (tool schemas VI/EN).
+
+**Endpoint mới:**  
+`GET driver/my-vehicle|queue-position|call-status|inspection`, `GET info/registration-rules`,  
+`GET troughs/board`, `GET weighing/exceptions`, `GET inspections/expiring`, `GET obd/daily`.  
+Detail `vehicles/{id}` / `by-plate` bổ sung OBD + `weightApproveStatus`.
+
+---
+
 ## 2026-12-13 – Chatbot / MCP HTTP API (`/api/chatbot`)
 
 **Mục đích:** API riêng cho chatbot LangGraph (MCP tools) đọc/ghi luồng xe; không đổi hành vi controller CMS hiện có.

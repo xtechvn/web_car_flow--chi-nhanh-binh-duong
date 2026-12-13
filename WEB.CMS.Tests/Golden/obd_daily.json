@@ -1,0 +1,13 @@
+{
+  "businessDate": "2026-12-13T00:00:00",
+  "count": 2,
+  "totalNetWeight": 35000,
+  "byShipTo": [
+    {
+      "shipToParty": "S1",
+      "shipToPartyName": "Ship One",
+      "count": 2,
+      "totalNetWeight": 35000
+    }
+  ]
+}

@@ -20,6 +20,19 @@ namespace WEB.CMS.Chatbot.Auth
 
         public void OnAuthorization(AuthorizationFilterContext context)
         {
+            // Write endpoints bị tắt theo config — ẩn như không tồn tại (404), không chạy handler.
+            if (string.Equals(_requiredPermission, ChatbotPermission.Write, StringComparison.OrdinalIgnoreCase)
+                && !_options.WritesEnabled)
+            {
+                context.Result = new ObjectResult(ChatbotApiEnvelope<object>.Fail(
+                    "Chatbot write API đang tắt (ChatbotApi:WritesEnabled=false)",
+                    "WRITES_DISABLED"))
+                {
+                    StatusCode = StatusCodes.Status404NotFound
+                };
+                return;
+            }
+
             var headerName = string.IsNullOrWhiteSpace(_options.HeaderName) ? "X-Api-Key" : _options.HeaderName;
             context.HttpContext.Request.Headers.TryGetValue(headerName, out var provided);
 

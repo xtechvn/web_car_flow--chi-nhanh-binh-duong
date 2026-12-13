@@ -81,19 +81,36 @@ namespace WEB.CMS.Chatbot.Auth
             };
         }
 
+        /// <summary>
+        /// Scope model:
+        /// - driver: chỉ endpoint driver/* và info/*
+        /// - read: mọi endpoint đọc (gồm driver/*)
+        /// - write: ghi (và ngầm có read); hiện unused khi WritesEnabled=false
+        /// </summary>
         public static bool HasPermission(IEnumerable<string> permissions, string required)
         {
             var set = new HashSet<string>(permissions ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-            if (string.Equals(required, ChatbotPermission.Read, StringComparison.OrdinalIgnoreCase))
+            var need = (required ?? string.Empty).Trim().ToLowerInvariant();
+
+            if (need == ChatbotPermission.Driver)
             {
-                // write implies read
+                return set.Contains(ChatbotPermission.Driver)
+                       || set.Contains(ChatbotPermission.Read)
+                       || set.Contains(ChatbotPermission.Write);
+            }
+
+            if (need == ChatbotPermission.Read)
+            {
+                // write implies read; driver alone does NOT unlock staff read endpoints
                 return set.Contains(ChatbotPermission.Read) || set.Contains(ChatbotPermission.Write);
             }
-            if (string.Equals(required, ChatbotPermission.Write, StringComparison.OrdinalIgnoreCase))
+
+            if (need == ChatbotPermission.Write)
             {
                 return set.Contains(ChatbotPermission.Write);
             }
-            return set.Contains(required);
+
+            return set.Contains(need);
         }
 
         public static IReadOnlyList<string> NormalizePermissions(IEnumerable<string>? permissions)

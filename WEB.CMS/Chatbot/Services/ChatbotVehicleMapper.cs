@@ -153,6 +153,10 @@ namespace WEB.CMS.Chatbot.Services
                 }).ToList();
             }
 
+            dto.WeightApproveStatus = m.WeightApproveStatus;
+            dto.CheckLoadWeight = m.CheckLoadWeight;
+            dto.ObdNetWeightTotal = m.ObdNetWeightTotal;
+
             return dto;
         }
 
@@ -208,11 +212,7 @@ namespace WEB.CMS.Chatbot.Services
             };
         }
 
-        public static string NormalizePlate(string? plate)
-        {
-            if (string.IsNullOrWhiteSpace(plate)) return string.Empty;
-            return new string(plate.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
-        }
+        public static string NormalizePlate(string? plate) => ChatbotPlateNormalizer.Normalize(plate);
 
         public static ChatbotPagedResult<T> Paginate<T>(IEnumerable<T> source, int page, int pageSize, int maxPageSize)
         {

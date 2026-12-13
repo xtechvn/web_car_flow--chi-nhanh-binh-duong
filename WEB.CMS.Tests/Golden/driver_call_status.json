@@ -1,0 +1,10 @@
+{
+  "calledToScale": true,
+  "calledToScaleAt": "2026-12-13T10:00:00",
+  "calledToTrough": true,
+  "calledToTroughAt": "2026-12-13T11:00:00",
+  "troughNumber": 3,
+  "troughStatus": 1,
+  "troughStatusLabelVi": "Đã gọi",
+  "troughStatusSince": "2026-12-13T11:00:00"
+}
