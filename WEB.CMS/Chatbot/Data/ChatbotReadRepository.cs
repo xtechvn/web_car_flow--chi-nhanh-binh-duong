@@ -44,31 +44,31 @@ namespace WEB.CMS.Chatbot.Data
             }, ct);
         }
 
-        public Task<ChatbotDriverVehicleRow?> FindDriverVehicleAsync(
-            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+        public Task<IReadOnlyList<ChatbotDriverVehicleRow>> FindDriverVehicleAsync(
+            string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
             CancellationToken ct = default) =>
-            Task.Run(() => FirstOrDefault<ChatbotDriverVehicleRow>(
+            Task.Run(() => ToList<ChatbotDriverVehicleRow>(
                 ExecuteTable(ChatbotProcedureNames.DriverMyVehicle,
                     DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
-        public Task<ChatbotQueuePositionRow?> GetDriverQueuePositionAsync(
-            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+        public Task<IReadOnlyList<ChatbotQueuePositionRow>> GetDriverQueuePositionAsync(
+            string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
             CancellationToken ct = default) =>
-            Task.Run(() => FirstOrDefault<ChatbotQueuePositionRow>(
+            Task.Run(() => ToList<ChatbotQueuePositionRow>(
                 ExecuteTable(ChatbotProcedureNames.DriverQueuePosition,
                     DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
-        public Task<ChatbotCallStatusRow?> GetDriverCallStatusAsync(
-            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+        public Task<IReadOnlyList<ChatbotCallStatusRow>> GetDriverCallStatusAsync(
+            string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
             CancellationToken ct = default) =>
-            Task.Run(() => FirstOrDefault<ChatbotCallStatusRow>(
+            Task.Run(() => ToList<ChatbotCallStatusRow>(
                 ExecuteTable(ChatbotProcedureNames.DriverCallStatus,
                     DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
-        public Task<ChatbotInspectionRow?> GetDriverInspectionAsync(
-            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
+        public Task<IReadOnlyList<ChatbotInspectionRow>> GetDriverInspectionAsync(
+            string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top,
             CancellationToken ct = default) =>
-            Task.Run(() => FirstOrDefault<ChatbotInspectionRow>(
+            Task.Run(() => ToList<ChatbotInspectionRow>(
                 ExecuteTable(ChatbotProcedureNames.DriverInspection,
                     DriverParams(normalizedPlate, phoneLast4, cutoffToday, businessDate, top))), ct);
 
@@ -192,11 +192,11 @@ namespace WEB.CMS.Chatbot.Data
         }
 
         private static SqlParameter[] DriverParams(
-            string normalizedPlate, string phoneLast4, DateTime cutoffToday, DateTime businessDate, int top) =>
+            string? normalizedPlate, string? phoneLast4, DateTime cutoffToday, DateTime businessDate, int top) =>
             new[]
             {
-                new SqlParameter("@NormalizedPlate", normalizedPlate),
-                new SqlParameter("@PhoneLast4", phoneLast4),
+                new SqlParameter("@NormalizedPlate", string.IsNullOrEmpty(normalizedPlate) ? (object)DBNull.Value : normalizedPlate),
+                new SqlParameter("@PhoneLast4", string.IsNullOrEmpty(phoneLast4) ? (object)DBNull.Value : phoneLast4),
                 new SqlParameter("@Cutoff", cutoffToday),
                 new SqlParameter("@BusinessDate", businessDate.Date),
                 new SqlParameter("@Top", top)
@@ -206,6 +206,12 @@ namespace WEB.CMS.Chatbot.Data
         {
             if (dt == null || dt.Rows.Count == 0) return null;
             return dt.ToList<T>().FirstOrDefault();
+        }
+
+        private static IReadOnlyList<T> ToList<T>(DataTable? dt) where T : class, new()
+        {
+            if (dt == null || dt.Rows.Count == 0) return Array.Empty<T>();
+            return dt.ToList<T>();
         }
     }
 }

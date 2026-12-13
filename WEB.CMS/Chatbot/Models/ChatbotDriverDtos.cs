@@ -2,17 +2,47 @@ using System.ComponentModel.DataAnnotations;
 
 namespace WEB.CMS.Chatbot.Models
 {
-    /// <summary>Query nhận diện xe tài xế: biển + 4 số cuối SĐT.</summary>
+    /// <summary>Query nhận diện xe tài xế: biển và/hoặc 4 số cuối SĐT (cần ít nhất một).</summary>
     public sealed class ChatbotDriverIdentityRequest
     {
-        [Required]
         [MaxLength(20)]
-        public string Plate { get; set; } = string.Empty;
+        public string? Plate { get; set; }
 
-        /// <summary>Đúng 4 chữ số cuối của số điện thoại đăng ký.</summary>
-        [Required]
+        /// <summary>Đúng 4 chữ số cuối của số điện thoại đăng ký (optional nếu có plate).</summary>
         [RegularExpression(@"^\d{4}$", ErrorMessage = "phoneLast4 phải đúng 4 chữ số")]
-        public string PhoneLast4 { get; set; } = string.Empty;
+        public string? PhoneLast4 { get; set; }
+    }
+
+    /// <summary>Phone-only trùng nhiều biển — chatbot hỏi lại biển số.</summary>
+    public sealed class ChatbotDriverAmbiguousDto
+    {
+        /// <summary>Always "ambiguous".</summary>
+        public string MatchStatus { get; set; } = "ambiguous";
+        public int MatchCount { get; set; }
+        public IReadOnlyList<string> MaskedPlates { get; set; } = Array.Empty<string>();
+        public string MessageVi { get; set; } =
+            "Có nhiều xe trùng 4 số cuối SĐT. Vui lòng cung cấp biển số.";
+    }
+
+    /// <summary>Kết quả tra cứu tài xế: found | ambiguous | not_found.</summary>
+    public sealed class ChatbotDriverLookupResult<T>
+    {
+        public const string StatusFound = "found";
+        public const string StatusAmbiguous = "ambiguous";
+        public const string StatusNotFound = "not_found";
+
+        public string MatchStatus { get; init; } = StatusNotFound;
+        public T? Data { get; init; }
+        public ChatbotDriverAmbiguousDto? Ambiguous { get; init; }
+
+        public static ChatbotDriverLookupResult<T> Found(T data) =>
+            new() { MatchStatus = StatusFound, Data = data };
+
+        public static ChatbotDriverLookupResult<T> AmbiguousMatch(ChatbotDriverAmbiguousDto dto) =>
+            new() { MatchStatus = StatusAmbiguous, Ambiguous = dto };
+
+        public static ChatbotDriverLookupResult<T> NotFound() =>
+            new() { MatchStatus = StatusNotFound };
     }
 
     /// <summary>GET driver/my-vehicle — không lộ SĐT đầy đủ / cân / KH khác.</summary>

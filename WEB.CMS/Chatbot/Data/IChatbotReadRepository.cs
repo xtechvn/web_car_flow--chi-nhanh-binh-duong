@@ -5,33 +5,34 @@ namespace WEB.CMS.Chatbot.Data
     {
         Task<TimeSpan> GetTimeResetAsync(CancellationToken ct = default);
 
-        Task<ChatbotDriverVehicleRow?> FindDriverVehicleAsync(
-            string normalizedPlate,
-            string phoneLast4,
+        /// <summary>0 rows = not found; MatchStatus=ambiguous → many MaskedPlate rows; else 1 found row.</summary>
+        Task<IReadOnlyList<ChatbotDriverVehicleRow>> FindDriverVehicleAsync(
+            string? normalizedPlate,
+            string? phoneLast4,
             DateTime cutoffToday,
             DateTime businessDate,
             int top,
             CancellationToken ct = default);
 
-        Task<ChatbotQueuePositionRow?> GetDriverQueuePositionAsync(
-            string normalizedPlate,
-            string phoneLast4,
+        Task<IReadOnlyList<ChatbotQueuePositionRow>> GetDriverQueuePositionAsync(
+            string? normalizedPlate,
+            string? phoneLast4,
             DateTime cutoffToday,
             DateTime businessDate,
             int top,
             CancellationToken ct = default);
 
-        Task<ChatbotCallStatusRow?> GetDriverCallStatusAsync(
-            string normalizedPlate,
-            string phoneLast4,
+        Task<IReadOnlyList<ChatbotCallStatusRow>> GetDriverCallStatusAsync(
+            string? normalizedPlate,
+            string? phoneLast4,
             DateTime cutoffToday,
             DateTime businessDate,
             int top,
             CancellationToken ct = default);
 
-        Task<ChatbotInspectionRow?> GetDriverInspectionAsync(
-            string normalizedPlate,
-            string phoneLast4,
+        Task<IReadOnlyList<ChatbotInspectionRow>> GetDriverInspectionAsync(
+            string? normalizedPlate,
+            string? phoneLast4,
             DateTime cutoffToday,
             DateTime businessDate,
             int top,

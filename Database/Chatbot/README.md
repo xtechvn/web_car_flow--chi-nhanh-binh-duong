@@ -22,8 +22,13 @@ Trade-off: dirty reads possible under concurrent writes — acceptable for Q&A l
 | 08 | `08_sp_chatbot_inspections_expiring.sql` | `SP_Chatbot_InspectionsExpiring` |
 | 09 | `09_sp_chatbot_obd_daily.sql` | `SP_Chatbot_ObdDaily` |
 | 10 | `10_role_chatbot_reader.sql` | Read-only DB role + `EXECUTE` grants (placeholder login) |
+| 11 | `11_alter_driver_lookup_plate_or_phone.sql` | ALTER helpers + driver SPs: plate **or** phoneLast4 (+ ambiguous) |
 
 **Not in run order:** `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` — optional covering indexes on **existing** tables. **Do not run without owner approval.**
+
+**Already deployed 00–10?** Run **`11` only** (idempotent). Greenfield: `00`–`04` already include the same logic; still safe to run `11`.
+
+Manual SQL cases: `tests/11_driver_lookup_plate_or_phone_cases.sql`.
 
 Example (sqlcmd against a **copy** DB):
 

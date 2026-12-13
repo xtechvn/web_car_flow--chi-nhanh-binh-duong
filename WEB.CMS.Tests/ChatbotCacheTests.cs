@@ -18,6 +18,8 @@ public class ChatbotCacheTests
         {
             DriverVehicle = new ChatbotDriverVehicleRow
             {
+                MatchStatus = "found",
+                MatchCount = 1,
                 Id = 1,
                 RecordNumber = 1,
                 VehicleNumber = "61C12345",
@@ -32,20 +34,31 @@ public class ChatbotCacheTests
         var helper = new ChatbotCacheHelper(mem, opts, new HttpContextAccessor());
         var svc = new ChatbotDriverQueryService(fake, opts, helper);
 
-        var (first, _) = await svc.GetMyVehicleAsync("61C12345", "4567");
-        Assert.NotNull(first);
+        var first = await svc.GetMyVehicleAsync("61C12345", "4567");
+        Assert.Equal("found", first.MatchStatus);
         Assert.Equal(1, mem.SetCount);
         Assert.Equal(0, mem.HitCount);
 
-        var (second, _) = await svc.GetMyVehicleAsync("61C12345", "4567");
-        Assert.NotNull(second);
+        var second = await svc.GetMyVehicleAsync("61C12345", "4567");
+        Assert.Equal("found", second.MatchStatus);
         Assert.Equal(1, mem.HitCount);
 
         mem.BumpGenerationFireAndForget();
         await Task.Delay(10);
-        var (third, _) = await svc.GetMyVehicleAsync("61C12345", "4567");
-        Assert.NotNull(third);
+        var third = await svc.GetMyVehicleAsync("61C12345", "4567");
+        Assert.Equal("found", third.MatchStatus);
         Assert.True(mem.SetCount >= 2);
+    }
+
+    [Fact]
+    public void Cache_keys_differ_for_plate_only_vs_phone_only_vs_both()
+    {
+        var both = ChatbotCacheKeys.HashIdentity("61C12345", "4567");
+        var plateOnly = ChatbotCacheKeys.HashIdentity("61C12345", null);
+        var phoneOnly = ChatbotCacheKeys.HashIdentity(null, "4567");
+        Assert.NotEqual(both, plateOnly);
+        Assert.NotEqual(both, phoneOnly);
+        Assert.NotEqual(plateOnly, phoneOnly);
     }
 
     [Fact]
@@ -56,6 +69,8 @@ public class ChatbotCacheTests
         {
             DriverVehicle = new ChatbotDriverVehicleRow
             {
+                MatchStatus = "found",
+                MatchCount = 1,
                 Id = 2,
                 RecordNumber = 9,
                 VehicleNumber = "61C99999",
@@ -70,9 +85,9 @@ public class ChatbotCacheTests
         var helper = new ChatbotCacheHelper(mem, opts, new HttpContextAccessor());
         var svc = new ChatbotDriverQueryService(fake, opts, helper);
 
-        var (data, rows) = await svc.GetMyVehicleAsync("61C99999", "1234");
-        Assert.NotNull(data);
-        Assert.Equal(1, rows);
+        var data = await svc.GetMyVehicleAsync("61C99999", "1234");
+        Assert.Equal("found", data.MatchStatus);
+        Assert.NotNull(data.Data);
         Assert.Equal(0, mem.HitCount);
         Assert.Equal(0, mem.SetCount);
     }

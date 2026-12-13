@@ -28,5 +28,14 @@ namespace WEB.CMS.Chatbot.Services
             var digits = DigitsOnly(phone);
             return digits.Length >= 4 && digits.EndsWith(phoneLast4, StringComparison.Ordinal);
         }
+
+        /// <summary>Mask plate for ambiguous responses (e.g. 30G12371 → 30G***71).</summary>
+        public static string MaskPlate(string? plate)
+        {
+            var n = Normalize(plate);
+            if (n.Length == 0) return "***";
+            if (n.Length <= 5) return $"{n[0]}***{n[^1]}";
+            return $"{n[..3]}***{n[^2..]}";
+        }
     }
 }
