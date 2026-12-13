@@ -19,7 +19,10 @@ namespace WEB.CMS.Chatbot.Models
         /// <summary>Always "ambiguous".</summary>
         public string MatchStatus { get; set; } = "ambiguous";
         public int MatchCount { get; set; }
+        /// <summary>Full plates (Admin demo). Same as Plates; kept for older tool schemas.</summary>
         public IReadOnlyList<string> MaskedPlates { get; set; } = Array.Empty<string>();
+        /// <summary>Full plates (Admin demo).</summary>
+        public IReadOnlyList<string> Plates { get; set; } = Array.Empty<string>();
         public string MessageVi { get; set; } =
             "Có nhiều xe trùng 4 số cuối SĐT. Vui lòng cung cấp biển số.";
     }

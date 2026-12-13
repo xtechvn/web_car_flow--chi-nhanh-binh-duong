@@ -14,5 +14,6 @@ namespace WEB.CMS.Chatbot.Data
         public const string ObdDaily = "SP_Chatbot_ObdDaily";
         public const string VehicleWeights = "SP_Chatbot_VehicleWeights";
         public const string VehicleObdNetBatch = "SP_Chatbot_VehicleObdNetBatch";
+        public const string VehiclePhonesBatch = "SP_Chatbot_VehiclePhonesBatch";
     }
 }

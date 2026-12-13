@@ -62,5 +62,5 @@ EXEC dbo.SP_Chatbot_DriverCallStatus    @NormalizedPlate = NULL, @PhoneLast4 = N
 EXEC dbo.SP_Chatbot_DriverInspection    @NormalizedPlate = N'61C12345', @PhoneLast4 = N'4567', @Cutoff = @Cutoff, @BusinessDate = @BusinessDate;
 
 PRINT N'Done. Mask helper check:';
-SELECT dbo.fn_Chatbot_MaskPlate(N'30G12371') AS Masked; -- expect 30G***71
+SELECT dbo.fn_Chatbot_MaskPlate(N'30G12371') AS Masked; -- helper still exists; identity now returns full plate
 GO

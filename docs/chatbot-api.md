@@ -7,7 +7,7 @@ HTTP API cho chatbot LangGraph / MCP tools — **read-only Q&A** luồng xe Carg
 **OpenAPI JSON:** `/swagger/chatbot/swagger.json`  
 **SQL scripts:** `Database/Chatbot/` (deploy trên DB copy trước)
 
-> Response envelope thống nhất. **Demo Admin (open driver):** `driver/my-vehicle` trả **SĐT đầy đủ** (`phoneNumber`); lookup vẫn plate và/hoặc phoneLast4 (any vehicle). Ambiguous vẫn chỉ trả `maskedPlates`.
+> Response envelope thống nhất. **Demo Admin (mở hết):** mọi endpoint chatbot trả **SĐT đầy đủ** và **biển đầy đủ**. 409 AMBIGUOUS có `plates[]` (và `maskedPlates[]` cùng giá trị đầy đủ).
 
 ---
 
@@ -78,7 +78,7 @@ Khớp CMS boards + FE `RegistrationScheduleService`:
 | both | Must match plate **and** phone (previous behaviour) |
 | neither | **400** `VALIDATION_ERROR` — `"Cần biển số (plate) hoặc 4 số cuối SĐT (phoneLast4)"` |
 
-**Demo open mode (owner):** plate-only or phoneLast4-only lookups are allowed for Admin testing; `driver/my-vehicle` returns full `phoneNumber`. Ambiguous phone matches still mask plates only.
+**Demo open mode (owner):** plate-only or phoneLast4-only lookups are allowed for Admin testing; driver and staff endpoints return **full** `phoneNumber` and **full** plates.
 
 **Ambiguous (phone-only, multiple plates)** — HTTP **409**, envelope:
 
@@ -90,13 +90,14 @@ Khớp CMS boards + FE `RegistrationScheduleService`:
   "data": {
     "matchStatus": "ambiguous",
     "matchCount": 2,
-    "maskedPlates": ["30G***71", "61C***45"],
+    "plates": ["30G12371", "61C12345"],
+    "maskedPlates": ["30G12371", "61C12345"],
     "messageVi": "Có nhiều xe trùng 4 số cuối SĐT. Vui lòng cung cấp biển số."
   }
 }
 ```
 
-Python chatbot: if `code == "AMBIGUOUS"`, ask user for `plate` (optionally show `data.maskedPlates`), then retry with plate.
+Python chatbot: if `code == "AMBIGUOUS"`, ask user for `plate` (optionally show `data.plates`), then retry with plate.
 
 Not found → **404** `{ "code": "NOT_FOUND", "message": "Không tìm thấy xe phù hợp" }`.
 
@@ -358,7 +359,7 @@ Stages: `registered|factory|processing|call_scale|weighed_in|trough|weighed_out|
 
 SQL: `Database/Chatbot/12_sp_chatbot_vehicle_weights.sql` — `SP_Chatbot_VehicleWeights`, `SP_Chatbot_VehicleObdNetBatch`. Manual: `Database/Chatbot/tests/12_vehicle_weights_golden.sql`.
 
-Cache: `ChatbotApi:Cache:KeyPrefix` default **`chatbot:binh_duong:v2`** so old cached zeros are not served.
+Cache: `ChatbotApi:Cache:KeyPrefix` default **`chatbot:binh_duong:v3`** so old masked/zero payloads are not served.
 
 ---
 
@@ -415,11 +416,11 @@ Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`
 ## 9. Deploy SQL
 
 1. Restore / use a **copy** of `Cargill_BinhDuong_v2`
-2. Run scripts **00–13** in order — see `Database/Chatbot/README.md` (already deployed? run **11→12→13**)
+2. Run scripts **00–14** in order — see `Database/Chatbot/README.md` (already deployed? run **11→12→13→14**)
 3. Create login outside repo; map to role `chatbot_reader` (EXECUTE only)
 4. Point CMS connection (secret store) at the DB after validation
 5. Set `ChatbotApi:Keys` with `driver` and `read` keys; keep `WritesEnabled=false`
-6. Set `ChatbotApi:Cache:KeyPrefix` to `chatbot:binh_duong:v2` (or leave default)
+6. Set `ChatbotApi:Cache:KeyPrefix` to `chatbot:binh_duong:v3` (or leave default)
 7. **Do not** run `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` unless the owner approves (existing tables)
 8. **Do not** alter `SP_GetVehicleInspectionObdByVehicleIds` or other non-chatbot objects
 
@@ -436,7 +437,7 @@ Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`
 | Rule | Detail |
 |---|---|
 | Client | Reuses CMS `RedisConn` + existing Redis config in appsettings (`Redis` / `db_common`). **No new secrets.** |
-| Keys | `{KeyPrefix}:{gen}:{endpoint}:{paramHash}` — default prefix **`chatbot:binh_duong:v2`** (bump invalidates old zeros); plate+phone **hashed**; never raw PII in keys |
+| Keys | `{KeyPrefix}:{gen}:{endpoint}:{paramHash}` — default prefix **`chatbot:binh_duong:v3`**; plate+phone **hashed**; never raw PII in keys |
 | Fail-open | Redis down / slow (~`RedisTimeoutMs` 50 ms) → fall through to SQL; **never** fail the request |
 | Invalidation | **TTL-only** (no hooks into `UpdateStatus` / registration import / SignalR). Staleness ≤ TTL below |
 | SQL timeout | `ChatbotApi:Cache:SqlCommandTimeoutSeconds` (default 2 s) on chatbot SP commands |

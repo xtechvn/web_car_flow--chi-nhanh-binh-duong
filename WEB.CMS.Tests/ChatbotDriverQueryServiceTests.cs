@@ -81,8 +81,8 @@ public class ChatbotDriverQueryServiceTests
         {
             DriverVehicles =
             {
-                new ChatbotDriverVehicleRow { MatchStatus = "ambiguous", MatchCount = 2, MaskedPlate = "30G***71" },
-                new ChatbotDriverVehicleRow { MatchStatus = "ambiguous", MatchCount = 2, MaskedPlate = "61C***45" }
+                new ChatbotDriverVehicleRow { MatchStatus = "ambiguous", MatchCount = 2, MaskedPlate = "30G12371" },
+                new ChatbotDriverVehicleRow { MatchStatus = "ambiguous", MatchCount = 2, MaskedPlate = "61C12345" }
             }
         };
         var svc = Create(fake);
@@ -91,8 +91,9 @@ public class ChatbotDriverQueryServiceTests
         Assert.Null(result.Data);
         Assert.NotNull(result.Ambiguous);
         Assert.Equal(2, result.Ambiguous!.MatchCount);
-        Assert.Equal(new[] { "30G***71", "61C***45" }, result.Ambiguous.MaskedPlates);
-        Assert.DoesNotContain("Phone", JsonSerializer.Serialize(result.Ambiguous, JsonOpts), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(new[] { "30G12371", "61C12345" }, result.Ambiguous.Plates);
+        Assert.Equal(result.Ambiguous.Plates, result.Ambiguous.MaskedPlates);
+        Assert.DoesNotContain("***", string.Join(",", result.Ambiguous.Plates));
     }
 
     [Fact]

@@ -33,7 +33,7 @@ namespace WEB.CMS.Chatbot.Services
         public Task<ChatbotPagedResult<ChatbotVehicleSummaryDto>> SearchAsync(ChatbotVehicleSearchRequest request)
         {
             var paramHash = ChatbotCacheKeys.HashParams(
-                "v2", request.Stage, request.Plate, request.Phone,
+                "v3", request.Stage, request.Plate, request.Phone,
                 request.LoadType?.ToString(), request.VehicleStatus?.ToString(),
                 request.Date?.ToString("o"), request.FromDate?.ToString("o"), request.ToDate?.ToString("o"),
                 request.Page.ToString(), request.PageSize.ToString());
@@ -42,6 +42,7 @@ namespace WEB.CMS.Chatbot.Services
             {
                 var page = await SearchCoreAsync(request);
                 await EnrichNetWeightKgAsync(page.Items);
+                await EnrichPhoneNumbersAsync(page.Items);
                 return page;
             });
         }
@@ -52,7 +53,7 @@ namespace WEB.CMS.Chatbot.Services
             var ttl = TimeSpan.FromSeconds(_cache.Options.TtlVehiclesSeconds);
             return _cache.GetOrLoadAsync(
                 "vehicles/by-id",
-                "v2:" + id,
+                "v3:" + id,
                 ttl,
                 _ => GetByIdUncachedAsync(id));
         }
@@ -63,7 +64,7 @@ namespace WEB.CMS.Chatbot.Services
             var ttl = TimeSpan.FromSeconds(_cache.Options.TtlVehiclesSeconds);
             return _cache.GetOrLoadAsync(
                 "vehicles/by-plate",
-                ChatbotCacheKeys.HashParams("v2", kw, page.ToString(), pageSize.ToString()),
+                ChatbotCacheKeys.HashParams("v3", kw, page.ToString(), pageSize.ToString()),
                 ttl,
                 async _ =>
                 {
@@ -111,7 +112,7 @@ namespace WEB.CMS.Chatbot.Services
             var ttl = TimeSpan.FromSeconds(_cache.Options.TtlVehiclesSeconds);
             return _cache.GetOrLoadAsync(
                 "vehicles/weights",
-                "v2:" + id,
+                "v3:" + id,
                 ttl,
                 async _ =>
                 {
@@ -334,6 +335,23 @@ namespace WEB.CMS.Chatbot.Services
             }
         }
 
+        private async Task EnrichPhoneNumbersAsync(IReadOnlyList<ChatbotVehicleSummaryDto> items)
+        {
+            if (items == null || items.Count == 0) return;
+            var ids = items.Select(i => i.Id).Where(id => id > 0).Distinct().ToList();
+            if (ids.Count == 0) return;
+            var rows = await _chatbotRead.GetVehiclePhonesBatchAsync(ids);
+            var map = rows
+                .Where(r => r.VehicleInspectionId > 0)
+                .GroupBy(r => r.VehicleInspectionId)
+                .ToDictionary(g => g.Key, g => g.First().PhoneNumber);
+            foreach (var item in items)
+            {
+                if (map.TryGetValue(item.Id, out var phone) && !string.IsNullOrWhiteSpace(phone))
+                    item.PhoneNumber = phone;
+            }
+        }
+
         private async Task<ChatbotVehicleDetailDto?> GetByIdUncachedAsync(int id)
         {
             if (id <= 0) return null;
@@ -343,6 +361,7 @@ namespace WEB.CMS.Chatbot.Services
             var dto = ChatbotVehicleMapper.ToDetail(detail, trough);
             var (header, deliveries, _, _) = await _chatbotRead.GetVehicleWeightsAsync(id);
             ChatbotVehicleMapper.ApplyChatbotObdWeights(dto, header, deliveries);
+            await EnrichPhoneNumbersAsync(new[] { dto });
             return dto;
         }
 

@@ -110,7 +110,7 @@ BEGIN
     IF (@MatchCount > 1)
     BEGIN
         INSERT INTO @Result (MatchStatus, MatchCount, MaskedPlate, TargetId)
-        SELECT N'ambiguous', @MatchCount, dbo.fn_Chatbot_MaskPlate(NormPlate), NULL
+        SELECT N'ambiguous', @MatchCount, NormPlate, NULL
         FROM @Plates;
         RETURN;
     END
@@ -143,7 +143,7 @@ BEGIN
     IF (@MatchCount > 1)
     BEGIN
         INSERT INTO @Result (MatchStatus, MatchCount, MaskedPlate, TargetId)
-        SELECT N'ambiguous', @MatchCount, dbo.fn_Chatbot_MaskPlate(NormPlate), NULL
+        SELECT N'ambiguous', @MatchCount, NormPlate, NULL
         FROM @Plates;
         RETURN;
     END

@@ -14,8 +14,8 @@ namespace WEB.CMS.Chatbot.Cache
         /// <summary>SqlCommand.CommandTimeout (seconds) for chatbot SPs.</summary>
         public int SqlCommandTimeoutSeconds { get; set; } = 2;
 
-        /// <summary>v2 bumps cache after OBD net-weight fix (invalidate stale zeros).</summary>
-        public string KeyPrefix { get; set; } = "chatbot:binh_duong:v2";
+        /// <summary>v3 bumps cache after open unmask (full phones/plates).</summary>
+        public string KeyPrefix { get; set; } = "chatbot:binh_duong:v3";
 
         /// <summary>Warn when total request latency exceeds this (ms). Owner budget p95 ≤ 300.</summary>
         public int LatencyBudgetMs { get; set; } = 300;

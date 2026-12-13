@@ -155,6 +155,7 @@ public sealed class FakeChatbotReadRepository : IChatbotReadRepository
         Task.FromResult((ObdSummary, (IReadOnlyList<ChatbotObdShipToRow>)ObdByShipTo));
 
     public Dictionary<int, decimal> ObdNetByVehicleId { get; set; } = new();
+    public Dictionary<int, string?> PhoneByVehicleId { get; set; } = new();
     public ChatbotVehicleWeightHeaderRow? WeightHeader { get; set; }
     public List<ChatbotObdDeliveryWeightRow> WeightDeliveries { get; set; } = new();
     public List<ChatbotTroughWeightRow> WeightTroughs { get; set; } = new();
@@ -171,6 +172,19 @@ public sealed class FakeChatbotReadRepository : IChatbotReadRepository
             })
             .ToList();
         return Task.FromResult((IReadOnlyList<ChatbotVehicleObdNetRow>)list);
+    }
+
+    public Task<IReadOnlyList<ChatbotVehiclePhoneRow>> GetVehiclePhonesBatchAsync(
+        IReadOnlyList<int> vehicleInspectionIds, CancellationToken ct = default)
+    {
+        var list = vehicleInspectionIds
+            .Select(id => new ChatbotVehiclePhoneRow
+            {
+                VehicleInspectionId = id,
+                PhoneNumber = PhoneByVehicleId.TryGetValue(id, out var p) ? p : null
+            })
+            .ToList();
+        return Task.FromResult((IReadOnlyList<ChatbotVehiclePhoneRow>)list);
     }
 
     public Task<(
