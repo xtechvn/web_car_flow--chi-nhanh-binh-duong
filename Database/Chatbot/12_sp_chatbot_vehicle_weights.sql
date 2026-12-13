@@ -378,7 +378,7 @@ BEGIN
     SELECT
         M.Id,
         M.WeightKind,
-        M.SkuLine AS LineNo,
+        M.SkuLine AS [LineNo],
         CAST(M.NetWeightKg AS DECIMAL(18, 3)) AS NetWeightKg,
         M.CreatedDate,
         M.UpdatedDate

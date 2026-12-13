@@ -28,14 +28,14 @@ BEGIN
         WHERE CAST(O.LoadingDate AS DATE) = @BusinessDate
     )
     SELECT
-        COUNT(*) AS Count,
+        COUNT(*) AS [Count],
         ISNULL(SUM(NetWeight), 0) AS TotalNetWeight
     FROM DayRows;
 
     SELECT TOP (@Top)
         ISNULL(ShipToParty, N'') AS ShipToParty,
         MAX(ShipToPartyName) AS ShipToPartyName,
-        COUNT(*) AS Count,
+        COUNT(*) AS [Count],
         ISNULL(SUM(NetWeight), 0) AS TotalNetWeight
     FROM dbo.ObdConfig AS O WITH (NOLOCK)
     WHERE CAST(O.LoadingDate AS DATE) = @BusinessDate
