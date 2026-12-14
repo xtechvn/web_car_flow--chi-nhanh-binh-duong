@@ -71,6 +71,8 @@ builder.Services.AddSingleton<ManagementUser>();
 builder.Services.AddSingleton<IChatbotCache, ChatbotRedisCache>();
 builder.Services.AddSingleton<ChatbotCacheHelper>();
 builder.Services.AddSingleton<IChatbotReadRepository, ChatbotReadRepository>();
+builder.Services.AddSingleton<ChatbotAudioReachabilityService>();
+builder.Services.AddSingleton<ChatbotVehicleAudioService>();
 builder.Services.AddSingleton<ChatbotVehicleQueryService>();
 builder.Services.AddSingleton<ChatbotVehicleWriteService>();
 builder.Services.AddSingleton<ChatbotDriverQueryService>();

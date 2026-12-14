@@ -201,4 +201,31 @@ namespace WEB.CMS.Chatbot.Data
         public DateTime? CreatedDate { get; set; }
         public DateTime? UpdatedDate { get; set; }
     }
+
+    public sealed class ChatbotVehicleAudioTripRow
+    {
+        public int VehicleInspectionId { get; set; }
+        public string? Plate { get; set; }
+        public DateTime? RegisterDateOnline { get; set; }
+        public string? ScaleAudioUrl { get; set; }
+        public string? TroughAudioUrl { get; set; }
+        public int? TroughNo { get; set; }
+        public string? TroughNumberAudioUrl { get; set; }
+    }
+
+    public sealed class ChatbotVehicleAudioHistoryRow
+    {
+        public long Id { get; set; }
+        public string? Plate { get; set; }
+        public string? Url { get; set; }
+        public string? Kind { get; set; }
+        public int? SourceInspectionId { get; set; }
+        public DateTime? CreatedAt { get; set; }
+    }
+
+    public sealed class ChatbotTroughAudioClipRow
+    {
+        public int TroughNo { get; set; }
+        public string? AudioUrl { get; set; }
+    }
 }

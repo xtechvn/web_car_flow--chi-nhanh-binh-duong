@@ -16,17 +16,20 @@ namespace WEB.CMS.Controllers.API.Chatbot
     public class ChatbotVehiclesController : ControllerBase
     {
         private readonly ChatbotVehicleQueryService _query;
+        private readonly ChatbotVehicleAudioService _audio;
         private readonly ChatbotVehicleWriteService _write;
         private readonly ChatbotAuditLogger _audit;
         private readonly ILogger<ChatbotVehiclesController> _logger;
 
         public ChatbotVehiclesController(
             ChatbotVehicleQueryService query,
+            ChatbotVehicleAudioService audio,
             ChatbotVehicleWriteService write,
             ChatbotAuditLogger audit,
             ILogger<ChatbotVehiclesController> logger)
         {
             _query = query;
+            _audio = audio;
             _write = write;
             _audit = audit;
             _logger = logger;
@@ -95,6 +98,63 @@ namespace WEB.CMS.Controllers.API.Chatbot
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Chatbot GetByPlate failed");
+                return StatusCode(500, ChatbotApiEnvelope<object>.Fail("Lỗi hệ thống", "SERVER_ERROR"));
+            }
+        }
+
+        /// <summary>
+        /// Audio links by plate (and optional calendar date). Literal route so it does not clash with {id:int}.
+        /// </summary>
+        [HttpGet("audio")]
+        [ChatbotApiKey(ChatbotPermission.Read)]
+        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotVehicleAudioDto>>> GetAudio(
+            [FromQuery] string? plate = null,
+            [FromQuery] DateTime? date = null,
+            [FromQuery] int top = 20,
+            [FromQuery] bool checkReachable = false)
+        {
+            if (string.IsNullOrWhiteSpace(plate))
+                return BadRequest(ChatbotApiEnvelope<object>.Fail(
+                    "Cần biển số (plate) hoặc dùng /vehicles/{id}/audio", "VALIDATION_ERROR"));
+
+            try
+            {
+                var data = await _audio.GetAsync(plate, null, date, top, checkReachable);
+                if (data == null)
+                    return NotFound(ChatbotApiEnvelope<object>.Fail(
+                        $"Không tìm thấy audio cho biển {plate}", "NOT_FOUND"));
+                return Ok(ChatbotApiEnvelope<ChatbotVehicleAudioDto>.Ok(data));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Chatbot GetAudio plate failed");
+                return StatusCode(500, ChatbotApiEnvelope<object>.Fail("Lỗi hệ thống", "SERVER_ERROR"));
+            }
+        }
+
+        /// <summary>Audio links for one VehicleInspection Id (plus plate history).</summary>
+        [HttpGet("{id:int}/audio")]
+        [ChatbotApiKey(ChatbotPermission.Read)]
+        public async Task<ActionResult<ChatbotApiEnvelope<ChatbotVehicleAudioDto>>> GetAudioById(
+            int id,
+            [FromQuery] DateTime? date = null,
+            [FromQuery] int top = 20,
+            [FromQuery] bool checkReachable = false)
+        {
+            if (id <= 0)
+                return BadRequest(ChatbotApiEnvelope<object>.Fail("Id phải > 0", "VALIDATION_ERROR"));
+
+            try
+            {
+                var data = await _audio.GetAsync(null, id, date, top, checkReachable);
+                if (data == null)
+                    return NotFound(ChatbotApiEnvelope<object>.Fail(
+                        $"Không tìm thấy xe/audio Id={id}", "NOT_FOUND"));
+                return Ok(ChatbotApiEnvelope<ChatbotVehicleAudioDto>.Ok(data));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Chatbot GetAudioById {Id} failed", id);
                 return StatusCode(500, ChatbotApiEnvelope<object>.Fail("Lỗi hệ thống", "SERVER_ERROR"));
             }
         }

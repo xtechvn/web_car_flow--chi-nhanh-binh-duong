@@ -26,10 +26,11 @@ Trade-off: dirty reads possible under concurrent writes — acceptable for Q&A l
 | 12 | `12_sp_chatbot_vehicle_weights.sql` | `SP_Chatbot_VehicleWeights` + `ObdNetBatch` (correct OBD net); fix weighing-exceptions OBD sum |
 | 13 | `13_alter_driver_open_phone.sql` | Driver my-vehicle returns full `PhoneNumber` (demo Admin) |
 | 14 | `14_alter_chatbot_open_unmask.sql` | Admin demo: full plates on AMBIGUOUS; `SP_Chatbot_VehiclePhonesBatch` |
+| 15 | `15_sp_chatbot_vehicle_audio.sql` | `SP_Chatbot_VehicleAudio` — scale/trough URLs + history + TROUGH_AUDIO |
 
 **Not in run order:** `PROPOSAL_indexes_REQUIRES_OWNER_APPROVAL.sql` — optional covering indexes on **existing** tables. **Do not run without owner approval.**
 
-**Already deployed earlier chatbot scripts?** Run **`11` → `12` → `13` → `14`** as needed (idempotent).
+**Already deployed earlier chatbot scripts?** Run **`11` → `12` → `13` → `14` → `15`** as needed (idempotent).
 
 Manual SQL cases: `tests/11_driver_lookup_plate_or_phone_cases.sql`, `tests/12_vehicle_weights_golden.sql`.
 
