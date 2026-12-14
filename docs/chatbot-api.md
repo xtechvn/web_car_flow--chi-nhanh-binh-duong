@@ -336,6 +336,8 @@ Công thức duyệt cân khớp `CartoFactoryModel.WeightApproveStatus`.
 | GET | `/vehicles` | Search/list — each item includes `netWeightKg` (batched `SP_Chatbot_VehicleObdNetBatch`) |
 | GET | `/vehicles/{id}` | Detail — OBD net + `obdList` from `SP_Chatbot_VehicleWeights` (not CMS AttachObdList) |
 | GET | `/vehicles/{id}/weights` | Full weigh snapshot: header (kg) + deliveries + troughs + multi-weight |
+| GET | `/vehicles/audio?plate=&date=&top=&checkReachable=` | Scale/trough audio URLs + history (literal route; plates unmasked) |
+| GET | `/vehicles/{id}/audio` | Same payload scoped to one trip id (+ plate history) |
 | GET | `/vehicles/by-plate/{plate}` | Page of **detail** DTOs (incl. `netWeightKg` / OBD) |
 | GET | `/vehicles/stage/{stage}` | Board alias (+ `netWeightKg`) |
 | GET | `/vehicles/{id}/trough-weights` | TroughWeight history |
@@ -360,6 +362,74 @@ Stages: `registered|factory|processing|call_scale|weighed_in|trough|weighed_out|
 SQL: `Database/Chatbot/12_sp_chatbot_vehicle_weights.sql` — `SP_Chatbot_VehicleWeights`, `SP_Chatbot_VehicleObdNetBatch`. Manual: `Database/Chatbot/tests/12_vehicle_weights_golden.sql`.
 
 Cache: `ChatbotApi:Cache:KeyPrefix` default **`chatbot:binh_duong:v3`** so old masked/zero payloads are not served.
+
+### Vehicle audio (scale / trough calls)
+
+| | |
+|---|---|
+| **Routes** | `GET /api/chatbot/vehicles/audio?plate=&date=&top=&checkReachable=` · `GET /api/chatbot/vehicles/{id}/audio` |
+| **Scope** | read |
+| **SP** | `SP_Chatbot_VehicleAudio` (`Database/Chatbot/15_sp_chatbot_vehicle_audio.sql`) |
+| **Auth** | read API key (same as other `/api/chatbot` routes) |
+| **Cache** | prefix `chatbot:binh_duong:v3`, endpoint `vehicles/audio`, TTL `TtlVehiclesAudioSeconds` (default 10 s); reachability probes cached 60 s |
+| **Validation** | 400 `VALIDATION_ERROR` if plate route called without `plate`, or id ≤ 0 |
+| **Not found** | 404 `NOT_FOUND` when no trips and no `VehicleAudio` history |
+
+**Response `data`**
+
+```json
+{
+  "plate": "50H75528",
+  "trips": [
+    {
+      "vehicleInspectionId": 8681,
+      "registerDate": "2026-11-12T10:00:00",
+      "scaleAudioUrl": "https://be.cargillbinhduong.vn/uploads/audio/2026/11/12/audio8263_50h75528_28.mp3",
+      "troughAudioUrl": "https://be.cargillbinhduong.vn/uploads/audio/2026/11/12/audio8263_50h75528_28_mang.mp3",
+      "troughNo": 2,
+      "troughNumberAudioUrl": "…"
+    }
+  ],
+  "history": [
+    {
+      "url": "https://be.cargillbinhduong.vn/uploads/audio/2026/11/12/audio8263_50h75528_28.mp3",
+      "kind": "scale",
+      "sourceInspectionId": 8263,
+      "createdAt": "2026-11-12T10:05:00"
+    }
+  ],
+  "latest": {
+    "scaleAudioUrl": "…",
+    "troughAudioUrl": "…"
+  },
+  "messageVi": "Đã tìm thấy …"
+}
+```
+
+- **Trips** come from `VehicleInspection.AudioPath` / `AudioPathMang` (current links; later trips may reuse an earlier file).
+- **History** from `dbo.VehicleAudio`; `kind` = `trough` if URL contains `_mang`, else `scale`; `sourceInspectionId` parsed from `audio{Id}_…`.
+- **`checkReachable=true`**: parallel HEAD (fallback ranged GET), ~1.5 s timeout, max ~10 URLs; adds `reachable` / `*Reachable` flags (`true|false|null`). Sampled plate files on `be.cargillbinhduong.vn` often 404 while control `/audio/an_toan.mp3` returns 200.
+- Does **not** use or create `SP_GetDetailVehicleAudioByPlateNumber`.
+
+**Tool**
+
+```json
+{
+  "name": "get_vehicle_audio",
+  "description_vi": "Link audio gọi cân / gọi máng theo biển hoặc Id chuyến; lịch sử VehicleAudio; optional kiểm tra URL còn mở.",
+  "description_en": "Scale/trough call audio URLs by plate or trip id; VehicleAudio history; optional URL reachability.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "plate": { "type": "string" },
+      "vehicleInspectionId": { "type": "integer" },
+      "date": { "type": "string", "format": "date" },
+      "top": { "type": "integer", "default": 20, "minimum": 1, "maximum": 100 },
+      "checkReachable": { "type": "boolean", "default": false }
+    }
+  }
+}
+```
 
 ---
 
@@ -405,6 +475,7 @@ Kept in code; require `ChatbotApi:WritesEnabled=true` **and** scope `write`.
 | `list_vehicles` | GET `/vehicles` | read | boards + `SP_Chatbot_VehicleObdNetBatch` |
 | `get_vehicle` | GET `/vehicles/{id}` | read | detail + `SP_Chatbot_VehicleWeights` |
 | `get_vehicle_weights` | GET `/vehicles/{id}/weights` | read | `SP_Chatbot_VehicleWeights` |
+| `get_vehicle_audio` | GET `/vehicles/audio` or `/vehicles/{id}/audio` | read | `SP_Chatbot_VehicleAudio` |
 | `get_vehicle_by_plate` | GET `/vehicles/by-plate/{plate}` | read | boards + detail + weights |
 | `get_stats_summary` | GET `/stats/summary` | read | `SP_CountTotalVehicleInspectionSynthetic` |
 | `get_lookup` | GET `/lookups/{type}` | read | AllCode |
@@ -416,7 +487,7 @@ Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`
 ## 9. Deploy SQL
 
 1. Restore / use a **copy** of `Cargill_BinhDuong_v2`
-2. Run scripts **00–14** in order — see `Database/Chatbot/README.md` (already deployed? run **11→12→13→14**)
+2. Run scripts **00–15** in order — see `Database/Chatbot/README.md` (already deployed? run **11→12→13→14→15**)
 3. Create login outside repo; map to role `chatbot_reader` (EXECUTE only)
 4. Point CMS connection (secret store) at the DB after validation
 5. Set `ChatbotApi:Keys` with `driver` and `read` keys; keep `WritesEnabled=false`
@@ -448,7 +519,8 @@ Write tools (`register_vehicle`, `update_vehicle_status`, `update_vehicle_notes`
 |---|---|---|---|
 | `driver/my-vehicle`, `queue-position`, `call-status`, `inspection` | 5 s | ~5 s | Live driver answers |
 | `troughs/board` | 5 s | ~5 s | Occupancy board |
-| `vehicles*`, `stats/*` | 10–20 s | ~20 s | Boards / day totals |
+| `vehicles*`, `stats/*`, `vehicles/audio` | 10–20 s | ~20 s | Boards / day totals / audio links |
+| `audio/reachable` (URL probe) | 60 s | ~60 s | Only when `checkReachable=true` |
 | `weighing/exceptions` | 15 s | ~15 s | Ops exceptions |
 | `obd/daily`, `inspections/expiring` | 30 s | ~30 s | Daily / near-term lists |
 | `info/registration-rules` | 120 s | ~2 min | Config-like |

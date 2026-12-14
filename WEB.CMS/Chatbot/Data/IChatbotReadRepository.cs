@@ -79,5 +79,16 @@ namespace WEB.CMS.Chatbot.Data
             IReadOnlyList<ChatbotTroughWeightRow> Troughs,
             IReadOnlyList<ChatbotMultiWeightRow> MultiWeights
         )> GetVehicleWeightsAsync(int vehicleInspectionId, CancellationToken ct = default);
+
+        Task<(
+            IReadOnlyList<ChatbotVehicleAudioTripRow> Trips,
+            IReadOnlyList<ChatbotVehicleAudioHistoryRow> History,
+            IReadOnlyList<ChatbotTroughAudioClipRow> TroughClips
+        )> GetVehicleAudioAsync(
+            string? plate,
+            int? vehicleInspectionId,
+            DateTime? date,
+            int top,
+            CancellationToken ct = default);
     }
 }

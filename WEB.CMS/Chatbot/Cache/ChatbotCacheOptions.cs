@@ -28,6 +28,7 @@ namespace WEB.CMS.Chatbot.Cache
         public int TtlObdDailySeconds { get; set; } = 30;
         public int TtlStatsSeconds { get; set; } = 20;
         public int TtlVehiclesSeconds { get; set; } = 10;
+        public int TtlVehiclesAudioSeconds { get; set; } = 10;
         public int TtlRegistrationRulesSeconds { get; set; } = 120;
         public int TtlLookupsSeconds { get; set; } = 300;
     }

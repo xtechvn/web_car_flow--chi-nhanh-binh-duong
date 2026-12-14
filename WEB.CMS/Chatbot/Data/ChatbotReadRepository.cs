@@ -206,6 +206,41 @@ namespace WEB.CMS.Chatbot.Data
                 return (header, deliveries, troughs, multi);
             }, ct);
 
+        public Task<(
+            IReadOnlyList<ChatbotVehicleAudioTripRow> Trips,
+            IReadOnlyList<ChatbotVehicleAudioHistoryRow> History,
+            IReadOnlyList<ChatbotTroughAudioClipRow> TroughClips
+        )> GetVehicleAudioAsync(
+            string? plate,
+            int? vehicleInspectionId,
+            DateTime? date,
+            int top,
+            CancellationToken ct = default) =>
+            Task.Run(() =>
+            {
+                var ds = ExecuteSet(ChatbotProcedureNames.VehicleAudio,
+                    new[]
+                    {
+                        new SqlParameter("@Plate", string.IsNullOrWhiteSpace(plate) ? (object)DBNull.Value : plate),
+                        new SqlParameter("@VehicleInspectionId",
+                            vehicleInspectionId is > 0 ? vehicleInspectionId.Value : (object)DBNull.Value),
+                        new SqlParameter("@Date", date.HasValue ? date.Value.Date : (object)DBNull.Value),
+                        new SqlParameter("@Top", top <= 0 ? 20 : top)
+                    });
+
+                IReadOnlyList<ChatbotVehicleAudioTripRow> trips = ds?.Tables.Count > 0
+                    ? ToList<ChatbotVehicleAudioTripRow>(ds.Tables[0])
+                    : Array.Empty<ChatbotVehicleAudioTripRow>();
+                IReadOnlyList<ChatbotVehicleAudioHistoryRow> history = ds?.Tables.Count > 1
+                    ? ToList<ChatbotVehicleAudioHistoryRow>(ds.Tables[1])
+                    : Array.Empty<ChatbotVehicleAudioHistoryRow>();
+                IReadOnlyList<ChatbotTroughAudioClipRow> clips = ds?.Tables.Count > 2
+                    ? ToList<ChatbotTroughAudioClipRow>(ds.Tables[2])
+                    : Array.Empty<ChatbotTroughAudioClipRow>();
+
+                return (trips, history, clips);
+            }, ct);
+
         private DataTable ExecuteTable(string procedureName, SqlParameter[] parameters)
         {
             var dataTable = new DataTable();

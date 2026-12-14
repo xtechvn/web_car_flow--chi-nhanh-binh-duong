@@ -259,4 +259,44 @@ namespace WEB.CMS.Chatbot.Models
         public bool AlreadyExists { get; set; }
         public string? FlowStage { get; set; }
     }
+
+    /// <summary>GET vehicles/audio and vehicles/{id}/audio — scale/trough call recordings.</summary>
+    public sealed class ChatbotVehicleAudioDto
+    {
+        public string? Plate { get; set; }
+        public List<ChatbotVehicleAudioTripDto> Trips { get; set; } = new();
+        public List<ChatbotVehicleAudioHistoryDto> History { get; set; } = new();
+        public ChatbotVehicleAudioLatestDto Latest { get; set; } = new();
+        public string? MessageVi { get; set; }
+    }
+
+    public sealed class ChatbotVehicleAudioTripDto
+    {
+        public int VehicleInspectionId { get; set; }
+        public DateTime? RegisterDate { get; set; }
+        public string? ScaleAudioUrl { get; set; }
+        public string? TroughAudioUrl { get; set; }
+        public int? TroughNo { get; set; }
+        public string? TroughNumberAudioUrl { get; set; }
+        public bool? ScaleAudioReachable { get; set; }
+        public bool? TroughAudioReachable { get; set; }
+        public bool? TroughNumberAudioReachable { get; set; }
+    }
+
+    public sealed class ChatbotVehicleAudioHistoryDto
+    {
+        public string? Url { get; set; }
+        public string Kind { get; set; } = "scale";
+        public int? SourceInspectionId { get; set; }
+        public DateTime? CreatedAt { get; set; }
+        public bool? Reachable { get; set; }
+    }
+
+    public sealed class ChatbotVehicleAudioLatestDto
+    {
+        public string? ScaleAudioUrl { get; set; }
+        public string? TroughAudioUrl { get; set; }
+        public bool? ScaleAudioReachable { get; set; }
+        public bool? TroughAudioReachable { get; set; }
+    }
 }

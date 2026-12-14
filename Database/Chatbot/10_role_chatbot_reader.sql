@@ -29,6 +29,7 @@ GRANT EXECUTE ON dbo.SP_Chatbot_ObdDaily TO chatbot_reader;
 GRANT EXECUTE ON dbo.SP_Chatbot_VehicleWeights TO chatbot_reader;
 GRANT EXECUTE ON dbo.SP_Chatbot_VehicleObdNetBatch TO chatbot_reader;
 GRANT EXECUTE ON dbo.SP_Chatbot_VehiclePhonesBatch TO chatbot_reader;
+GRANT EXECUTE ON dbo.SP_Chatbot_VehicleAudio TO chatbot_reader;
 GO
 
 PRINT N'chatbot_reader role grants applied (EXECUTE only on chatbot objects).';

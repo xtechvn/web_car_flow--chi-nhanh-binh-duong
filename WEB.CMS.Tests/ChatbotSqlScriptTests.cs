@@ -58,8 +58,9 @@ public class ChatbotSqlScriptTests
                 continue;
             }
 
-            // 11–13 re-apply chatbot objects (helpers / driver / weights)
-            if (name.StartsWith("11_") || name.StartsWith("12_") || name.StartsWith("13_") || name.StartsWith("14_"))
+            // 11–15 re-apply chatbot objects (helpers / driver / weights / unmask / audio)
+            if (name.StartsWith("11_") || name.StartsWith("12_") || name.StartsWith("13_")
+                || name.StartsWith("14_") || name.StartsWith("15_"))
             {
                 Assert.Contains("CREATE OR ALTER", text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("sp_executesql", text, StringComparison.OrdinalIgnoreCase);
@@ -107,6 +108,7 @@ public class ChatbotSqlScriptTests
         Assert.Contains("SP_Chatbot_VehicleWeights", text);
         Assert.Contains("SP_Chatbot_VehicleObdNetBatch", text);
         Assert.Contains("SP_Chatbot_VehiclePhonesBatch", text);
+        Assert.Contains("SP_Chatbot_VehicleAudio", text);
     }
 
     [Fact]

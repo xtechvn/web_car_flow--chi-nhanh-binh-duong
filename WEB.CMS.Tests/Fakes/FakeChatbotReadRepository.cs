@@ -161,6 +161,14 @@ public sealed class FakeChatbotReadRepository : IChatbotReadRepository
     public List<ChatbotTroughWeightRow> WeightTroughs { get; set; } = new();
     public List<ChatbotMultiWeightRow> WeightMulti { get; set; } = new();
 
+    public List<ChatbotVehicleAudioTripRow> AudioTrips { get; set; } = new();
+    public List<ChatbotVehicleAudioHistoryRow> AudioHistory { get; set; } = new();
+    public List<ChatbotTroughAudioClipRow> TroughAudioClips { get; set; } = new();
+    public string? LastAudioPlate { get; private set; }
+    public int? LastAudioVehicleInspectionId { get; private set; }
+    public DateTime? LastAudioDate { get; private set; }
+    public int LastAudioTop { get; private set; }
+
     public Task<IReadOnlyList<ChatbotVehicleObdNetRow>> GetVehicleObdNetBatchAsync(
         IReadOnlyList<int> vehicleInspectionIds, CancellationToken ct = default)
     {
@@ -216,5 +224,57 @@ public sealed class FakeChatbotReadRepository : IChatbotReadRepository
             Array.Empty<ChatbotObdDeliveryWeightRow>(),
             Array.Empty<ChatbotTroughWeightRow>(),
             Array.Empty<ChatbotMultiWeightRow>()));
+    }
+
+    public Task<(
+        IReadOnlyList<ChatbotVehicleAudioTripRow> Trips,
+        IReadOnlyList<ChatbotVehicleAudioHistoryRow> History,
+        IReadOnlyList<ChatbotTroughAudioClipRow> TroughClips
+    )> GetVehicleAudioAsync(
+        string? plate,
+        int? vehicleInspectionId,
+        DateTime? date,
+        int top,
+        CancellationToken ct = default)
+    {
+        LastAudioPlate = plate;
+        LastAudioVehicleInspectionId = vehicleInspectionId;
+        LastAudioDate = date;
+        LastAudioTop = top;
+
+        IEnumerable<ChatbotVehicleAudioTripRow> trips = AudioTrips;
+        if (vehicleInspectionId is > 0)
+            trips = trips.Where(t => t.VehicleInspectionId == vehicleInspectionId.Value);
+        if (!string.IsNullOrWhiteSpace(plate))
+        {
+            var n = ChatbotPlateNormalizer.Normalize(plate);
+            trips = trips.Where(t => ChatbotPlateNormalizer.Normalize(t.Plate) == n);
+        }
+        if (date.HasValue)
+        {
+            var d = date.Value.Date;
+            trips = trips.Where(t => t.RegisterDateOnline.HasValue && t.RegisterDateOnline.Value.Date == d);
+        }
+
+        IEnumerable<ChatbotVehicleAudioHistoryRow> history = AudioHistory;
+        if (!string.IsNullOrWhiteSpace(plate))
+        {
+            var n = ChatbotPlateNormalizer.Normalize(plate);
+            history = history.Where(h => ChatbotPlateNormalizer.Normalize(h.Plate) == n);
+        }
+        else if (vehicleInspectionId is > 0)
+        {
+            var tripPlate = AudioTrips.FirstOrDefault(t => t.VehicleInspectionId == vehicleInspectionId)?.Plate;
+            if (!string.IsNullOrWhiteSpace(tripPlate))
+            {
+                var n = ChatbotPlateNormalizer.Normalize(tripPlate);
+                history = history.Where(h => ChatbotPlateNormalizer.Normalize(h.Plate) == n);
+            }
+        }
+
+        return Task.FromResult<(IReadOnlyList<ChatbotVehicleAudioTripRow>, IReadOnlyList<ChatbotVehicleAudioHistoryRow>, IReadOnlyList<ChatbotTroughAudioClipRow>)>((
+            trips.Take(top <= 0 ? 20 : top).ToList(),
+            history.Take(top <= 0 ? 20 : top).ToList(),
+            TroughAudioClips));
     }
 }
