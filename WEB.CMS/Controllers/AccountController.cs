@@ -52,7 +52,11 @@ namespace WEB.CMS.Controllers
             return Redirect(ReadFile.LoadConfig().LoginURL);
 
         }
-        public IActionResult RedirectLogin()
+        /// <summary>
+        /// Cookie auth LoginPath. Forwards <paramref name="url"/> so post-login can return
+        /// (e.g. /chatbot/sso after Challenge).
+        /// </summary>
+        public IActionResult RedirectLogin(string url = "/")
         {
             try
             {
@@ -60,7 +64,7 @@ namespace WEB.CMS.Controllers
 
             }
             catch { }
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { url });
         }
         /// <summary>
         /// Login with token
