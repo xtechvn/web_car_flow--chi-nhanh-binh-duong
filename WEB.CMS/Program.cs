@@ -49,6 +49,7 @@ ConfigurationManager configuration = builder.Configuration; // allows both to ac
 builder.Services.Configure<DataBaseConfig>(configuration.GetSection("DataBaseConfig"));
 builder.Services.Configure<DomainConfig>(configuration.GetSection("DomainConfig"));
 builder.Services.Configure<ChatbotApiOptions>(configuration.GetSection(ChatbotApiOptions.SectionName));
+builder.Services.Configure<ChatbotSsoOptions>(configuration.GetSection(ChatbotSsoOptions.SectionName));
 
 // Register services
 builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();

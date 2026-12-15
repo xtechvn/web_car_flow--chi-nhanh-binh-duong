@@ -107,6 +107,10 @@
 
 <div class="header__right">
     <div class="header-actions">
+        <a href="/chatbot/sso" class="action-btn" target="_blank" rel="noopener noreferrer" title="Trợ lý Chatbot"
+           style="white-space:nowrap;padding:0 12px;font-size:13px;font-weight:600;color:inherit;text-decoration:none;display:inline-flex;align-items:center;">
+            Trợ lý Chatbot
+        </a>
         <a href="/" class="action-btn menu-btn">
             <img src="/images/icons/menu.svg" alt="Menu">
         </a>
@@ -141,6 +145,11 @@
                 <span>Chào: @ViewBag.UserName</span>
             </div>
             <ul class="settings-menu">
+                <li>
+                    <a class="menu-change-pass" href="/chatbot/sso" target="_blank" rel="noopener noreferrer">
+                        Trợ lý Chatbot
+                    </a>
+                </li>
                 <li><a class="menu-change-pass" onclick="_account.OnGetDatailUser()" style="cursor:pointer"><img src="/images/icons/user-outline.svg" alt=""> Thông tin tài khoản</a></li>
                 <li>
                     <a class="menu-change-pass" onclick="_account.OnGetChangePassUser()" style="cursor:pointer">

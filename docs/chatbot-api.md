@@ -17,7 +17,27 @@ HTTP API cho chatbot LangGraph / MCP tools — **read-only Q&A** luồng xe Carg
 |---|---|
 | Header | `X-Api-Key` (`ChatbotApi:HeaderName`) |
 | Config | `ChatbotApi` — xem `WEB.CMS/appsettings.Chatbot.example.json` |
-| Cookie CMS | **Không** dùng |
+| Cookie CMS | **Không** dùng cho `/api/chatbot` (API key only) |
+
+### Browser SSO (staff → Python chatbot UI)
+
+Separate from API keys. Staff already logged into CMS open **Trợ lý Chatbot** → `GET /chatbot/sso` → 302 to the Python app with a short-lived HMAC token.
+
+| | |
+|---|---|
+| **Route** | `GET /chatbot/sso?next=` (MVC, cookie auth — **not** under `/api/chatbot`) |
+| **Auth** | ASP.NET Core cookie (`Net.Security.Cookie`). Anonymous → login challenge (`/Account/RedirectLogin?url=…`) then back |
+| **Config** | `Chatbot:BaseUrl` (default `http://127.0.0.1:8000`), `Chatbot:SsoSecret` (≥32 chars; env `Chatbot__SsoSecret`). Empty placeholders only in `appsettings.Chatbot.example.json` |
+| **Claims / fields** | `sub` = `ClaimTypes.NameIdentifier` (user Id); `uname` = `ClaimTypes.Name` (login `UserName`); `name` = `User.FullName` when available, else username; `roles` = `Role.Name` list from `IUserRepository.GetUserActiveRoleList` (`UserRole` → `Role`) — cookie only stores numeric RoleIds |
+| **Token** | `base64url(payload_json) + "." + base64url(HMAC-SHA256(secret, payload_b64))` — no padding; `exp = iat + 120`; random 128-bit hex `nonce`; payload key order `v,sub,name,uname,roles,iat,exp,nonce` |
+| **Misconfig** | Missing/short secret → friendly Vietnamese HTML (no stack trace); warning log **without** the secret |
+| **`next`** | Optional relative path starting with `/` and not `//`; otherwise dropped |
+
+Menu: TopBar link **Trợ lý Chatbot** → `/chatbot/sso` (`target=_blank`).
+
+Golden test vector (CMS + Python must match): secret `test-secret-0123456789abcdef0123456789abcdef`, payload  
+`{"v":1,"sub":"42","name":"Test User","uname":"test","roles":["ADMIN"],"iat":1765900000,"exp":1765900120,"nonce":"00112233445566778899aabbccddeeff"}`  
+→ token `eyJ2IjoxLCJzdWIiOiI0MiIsIm5hbWUiOiJUZXN0IFVzZXIiLCJ1bmFtZSI6InRlc3QiLCJyb2xlcyI6WyJBRE1JTiJdLCJpYXQiOjE3NjU5MDAwMDAsImV4cCI6MTc2NTkwMDEyMCwibm9uY2UiOiIwMDExMjIzMzQ0NTU2Njc3ODg5OWFhYmJjY2RkZWVmZiJ9.MzmWQExOUM_rlqF8u2cZIST6wS1OEc4ErYBIfU2CcNw`
 
 ### Permissions (key scope)
 
